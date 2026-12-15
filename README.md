@@ -7,6 +7,9 @@ and an encrypted gallery of every capture you keep.
 > and the preferences work on Windows 10/11 x64. There are no ready-made downloads yet: see
 > [Building](#building). Linux (X11) is planned.
 
+**User manual:** [English](docs/manual/en/README.md) ·
+[Português (Brasil)](docs/manual/pt-BR/README.md)
+
 ## Features
 
 - **Capture.** Print Screen freezes every monitor at once; drag a region, adjust it with eight
@@ -69,7 +72,7 @@ The executables land in `target/x86_64-pc-windows-gnu/release/`:
 
 - `lockshot.exe`, the tray program that captures;
 - `lockshot-gallery.exe`, the gallery, next to it;
-- `lockshot-cli.exe`, a developer console tool.
+- `lockshot-cli.exe`, the [command line](docs/manual/en/cli.md).
 
 Lockshot is portable: its settings (`lockshot.toml`) live next to the executables.
 
