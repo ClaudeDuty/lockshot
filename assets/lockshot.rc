@@ -1,4 +1,60 @@
-// Resources of every Lockshot executable: the icon (drawn by lockshot-ui's icon.rs) and the
-// manifest.
+// Resources of every Lockshot executable: the icon (drawn by lockshot-ui's icon.rs), the
+// manifest, and the details in the file's properties. Windows also shows the description in
+// Task Manager and in its list of startup programs. resources.rs defines the version and which
+// program this is.
 1 ICON "lockshot.ico"
 1 24 "lockshot.manifest"
+
+#define TEXT_OF(value) #value
+#define VERSION_TEXT(major, minor, patch) TEXT_OF(major) "." TEXT_OF(minor) "." TEXT_OF(patch)
+
+#if defined(CAPTURE)
+#define FILE_NAME "lockshot.exe"
+#define DESCRIPTION_EN "Lockshot"
+#define DESCRIPTION_PT "Lockshot"
+#elif defined(GALLERY)
+#define FILE_NAME "lockshot-gallery.exe"
+#define DESCRIPTION_EN "Lockshot Gallery"
+#define DESCRIPTION_PT "Galeria do Lockshot"
+#elif defined(COMMAND_LINE)
+#define FILE_NAME "lockshot-cli.exe"
+#define DESCRIPTION_EN "Lockshot Command Line"
+#define DESCRIPTION_PT "Linha de comando do Lockshot"
+#else
+#error "which program is this?"
+#endif
+
+#define DETAILS(block, language, description, copyright) \
+1 VERSIONINFO \
+FILEVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0 \
+PRODUCTVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0 \
+FILEFLAGSMASK 0x3f \
+FILEFLAGS 0 \
+FILEOS 0x40004 \
+FILETYPE 1 \
+BEGIN \
+    BLOCK "StringFileInfo" \
+    BEGIN \
+        BLOCK block \
+        BEGIN \
+            VALUE "FileDescription", description \
+            VALUE "FileVersion", VERSION_TEXT(VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH) \
+            VALUE "InternalName", FILE_NAME \
+            VALUE "LegalCopyright", copyright \
+            VALUE "OriginalFilename", FILE_NAME \
+            VALUE "ProductName", "Lockshot" \
+            VALUE "ProductVersion", VERSION_TEXT(VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH) \
+        END \
+    END \
+    BLOCK "VarFileInfo" \
+    BEGIN \
+        VALUE "Translation", language, 1200 \
+    END \
+END
+
+// English (United States), then Portuguese (Brazil): Windows picks by its own language.
+LANGUAGE 0x09, 0x01
+DETAILS("040904B0", 0x0409, DESCRIPTION_EN, "Copyright (C) 2026 The Lockshot contributors. GNU GPL 3 or later")
+
+LANGUAGE 0x16, 0x01
+DETAILS("041604B0", 0x0416, DESCRIPTION_PT, "Copyright (C) 2026 Colaboradores do Lockshot. GNU GPL 3 ou posterior")
