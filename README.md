@@ -72,7 +72,8 @@ The executables land in `target/x86_64-pc-windows-gnu/release/`:
 
 - `lockshot.exe`, the tray program that captures;
 - `lockshot-gallery.exe`, the gallery, next to it;
-- `lockshot-cli.exe`, the [command line](docs/manual/en/cli.md).
+- `lockshot-cli.exe`, the [command line](docs/manual/en/cli.md);
+- `THIRD-PARTY-LICENSES.txt`, the notices of the libraries inside them.
 
 Lockshot is portable: its settings (`lockshot.toml`) live next to the executables.
 
@@ -106,6 +107,9 @@ the operating system lives only in `lockshot-platform-*`.
 Lockshot is free software, licensed under the
 [GNU General Public License, version 3 or later](LICENSE). The gallery's interface is built with
 [Slint](https://slint.dev), used under its GPLv3 license.
+
+The libraries inside the executables and their licenses are listed in `THIRD-PARTY-LICENSES.txt`,
+which the build writes next to them. Distribute it, and `LICENSE`, together with the executables.
 
 The test vectors in `crates/lockshot-crypto/tests/vectors/` come from
 [Wycheproof](https://github.com/C2SP/wycheproof) (Apache License 2.0), RFC 9180 and the HPKE
