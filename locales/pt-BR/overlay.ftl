@@ -1,0 +1,42 @@
+overlay-title = Captura do Lockshot
+selection-size = { $width } × { $height }
+action-copy = Copiar
+action-close = Fechar
+menu-advanced-color = Cores Avançadas…
+menu-reset-color = Restaurar a Cor
+menu-pick-color = Pegar da Tela
+menu-outline = Contorno
+menu-filled = Preenchido
+menu-pixelate = Pixelado
+menu-blur = Desfocado
+text-background = Fundo
+text-outline = Contorno
+picker-tab-rgb = RGB
+picker-tab-hsv = HSV
+picker-tab-hsl = HSL
+picker-tab-cmyk = CMYK
+picker-tab-hex = Hex
+picker-red = R
+picker-green = G
+picker-blue = B
+picker-hue = M
+picker-saturation = S
+picker-value = V
+picker-lightness = L
+picker-cyan = C
+picker-magenta = M
+picker-yellow = Y
+picker-black = K
+picker-alpha = A
+action-save = Salvar
+save-file-type = Imagem PNG
+action-failed = O Lockshot não conseguiu salvar a imagem.
+
+# Reeditar uma captura salva.
+action-store = Salvar na Galeria
+action-store-over = Salvar na Galeria
+action-store-new = Salvar como Nova
+# Perguntado ao fechar uma captura reeditada com mudanças não salvas.
+menu-store-over = Salvar Edição
+menu-store-new = Salvar como Cópia
+menu-discard = Fechar sem Salvar

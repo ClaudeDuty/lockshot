@@ -1,0 +1,40 @@
+[package]
+name = "lockshot-platform-windows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[target.'cfg(windows)'.dependencies]
+lockshot-core.workspace = true
+arboard.workspace = true
+global-hotkey.workspace = true
+thiserror.workspace = true
+tray-icon.workspace = true
+tracing.workspace = true
+zeroize.workspace = true
+windows = { workspace = true, features = [
+    "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Dwm",
+    "Win32_Graphics_Gdi",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Console",
+    "Win32_System_Memory",
+    "Win32_System_Power",
+    "Win32_System_Time",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+    "Win32_System_Registry",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[lints.clippy]
+# OS code: unsafe is allowed here, but every block needs a SAFETY comment.
+undocumented_unsafe_blocks = "deny"

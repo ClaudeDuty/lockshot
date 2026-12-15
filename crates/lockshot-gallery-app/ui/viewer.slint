@@ -1,0 +1,317 @@
+// One capture in a window of its own, as approved on the mockup; several can be open to compare.
+// Previous and Next (toolbar, side arrows, ← →), Copy, Export, Delete, Fit and 100%; the wheel
+// zooms around the cursor and the left button drags. Rust places the picture (`viewing`).
+
+import { Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { DialogButton, Footer, Icon, Modal, Panel, ToolButton } from "gallery.slint";
+
+export struct ViewerStatus {
+    position: string,
+    created: string,
+    size: string,
+    annotations: string,
+    // The mouse and keyboard hint, or the result of the last action.
+    hint: string,
+    zoom: string,
+}
+
+component SideButton inherits Rectangle {
+    in property <string> icon;
+    in property <bool> enabled;
+    callback clicked;
+    width: 36px;
+    height: 56px;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: Theme.rule;
+    background: Theme.chrome;
+    opacity: !root.enabled ? 0.3 : touch.has-hover ? 1 : 0.85;
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Icon {
+                commands: root.icon;
+                stroke: Theme.text;
+                stroke-width: 1.5px;
+            }
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ViewerWindow inherits Window {
+    in property <string> window-title;
+    in property <image> picture;
+    in property <length> picture-x;
+    in property <length> picture-y;
+    in property <length> picture-width;
+    in property <length> picture-height;
+    // Past 100%, pixels are shown as squares rather than blurred.
+    in property <bool> enlarged;
+    in property <bool> has-previous;
+    in property <bool> has-next;
+    in property <ViewerStatus> status;
+    // The viewing area, which Rust needs to place the picture.
+    out property <length> area-width: stage.width;
+    out property <length> area-height: stage.height;
+    callback area-changed();
+    callback previous();
+    callback next();
+    callback copy();
+    callback export();
+    callback reedit();
+    callback delete-requested();
+    callback delete-confirmed();
+    in-out property <bool> delete-open;
+    in property <string> delete-title;
+    in property <string> delete-text;
+    callback fit();
+    callback actual-size();
+    callback zoom-at(length, length, int);
+    callback drag(length, length);
+    title: root.window-title;
+    preferred-width: 960px;
+    preferred-height: 640px;
+    min-width: 480px;
+    min-height: 320px;
+    default-font-family: "Segoe UI";
+    background: Theme.chrome;
+    forward-focus: keys;
+    changed delete-open => {
+        if (!self.delete-open) {
+            keys.focus();
+        }
+    }
+    keys := FocusScope {
+        width: 0;
+        height: 0;
+        key-pressed(event) => {
+            if (event.text == Key.LeftArrow) {
+                root.previous();
+                return accept;
+            }
+            if (event.text == Key.RightArrow) {
+                root.next();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
+                root.copy();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                root.export();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "e" || event.text == "E")) {
+                root.reedit();
+                return accept;
+            }
+            if (event.text == Key.Delete) {
+                root.delete-requested();
+                return accept;
+            }
+            reject
+        }
+    }
+    VerticalLayout {
+        Rectangle {
+            height: 38px;
+            background: Theme.chrome;
+            HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 2px;
+                ToolButton {
+                    text: Texts.previous;
+                    icon: "M 10 3 L 5 8 L 10 13";
+                    enabled: root.has-previous;
+                    clicked => { root.previous(); }
+                }
+                ToolButton {
+                    text: Texts.next;
+                    icon: "M 6 3 L 11 8 L 6 13";
+                    enabled: root.has-next;
+                    clicked => { root.next(); }
+                }
+                Rectangle {
+                    width: 13px;
+                    Rectangle {
+                        width: 1px;
+                        height: 20px;
+                        background: Theme.rule;
+                    }
+                }
+                ToolButton {
+                    text: Texts.copy;
+                    icon: "M 5 5 L 13.5 5 L 13.5 13.5 L 5 13.5 Z M 3 10.5 L 3 3.5 L 3.5 2.5 L 10.5 2.5";
+                    clicked => { root.copy(); }
+                }
+                ToolButton {
+                    text: Texts.toolbar-export;
+                    icon: "M 8 2 L 8 10 M 4.5 6.5 L 8 10 L 11.5 6.5 M 3 13.5 L 13 13.5";
+                    clicked => { root.export(); }
+                }
+                ToolButton {
+                    text: Texts.reedit;
+                    icon: "M 3 13 L 4 9.5 L 11 2.5 L 13.5 5 L 6.5 12 Z";
+                    clicked => { root.reedit(); }
+                }
+                ToolButton {
+                    text: Texts.delete;
+                    icon: "M 3 4.5 L 13 4.5 M 6.5 4.5 L 6.5 3 L 9.5 3 L 9.5 4.5 M 4.5 4.5 L 5.1 13.5 L 10.9 13.5 L 11.5 4.5";
+                    clicked => { root.delete-requested(); }
+                }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                ToolButton {
+                    text: Texts.fit;
+                    icon: "M 2 5.5 L 2 2 L 5.5 2 M 10.5 2 L 14 2 L 14 5.5 M 14 10.5 L 14 14 L 10.5 14 M 5.5 14 L 2 14 L 2 10.5";
+                    clicked => { root.fit(); }
+                }
+                ToolButton {
+                    text: Texts.actual-size;
+                    icon: "M 2 2.5 L 14 2.5 L 14 13.5 L 2 13.5 Z";
+                    clicked => { root.actual-size(); }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.rule;
+        }
+        stage := Rectangle {
+            vertical-stretch: 1;
+            background: Theme.stage;
+            clip: true;
+            changed width => { root.area-changed(); }
+            changed height => { root.area-changed(); }
+            Rectangle {
+                x: root.picture-x;
+                y: root.picture-y;
+                width: root.picture-width;
+                height: root.picture-height;
+                drop-shadow-blur: 10px;
+                drop-shadow-offset-y: 2px;
+                drop-shadow-color: #00000040;
+                background: Theme.content;
+                Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.picture;
+                    image-fit: fill;
+                    image-rendering: root.enlarged ? pixelated : smooth;
+                }
+            }
+            area := TouchArea {
+                // Where the last drag step left the mouse: the left button drags the picture.
+                property <length> last-x;
+                property <length> last-y;
+                mouse-cursor: self.pressed ? MouseCursor.grabbing : MouseCursor.grab;
+                scroll-event(event) => {
+                    if (event.delta-y != 0) {
+                        root.zoom-at(self.mouse-x, self.mouse-y, event.delta-y > 0 ? 1 : -1);
+                    }
+                    accept
+                }
+                pointer-event(event) => {
+                    if (event.button == PointerEventButton.left && event.kind == PointerEventKind.down) {
+                        keys.focus();
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    }
+                }
+                moved => {
+                    if (self.pressed) {
+                        root.drag(self.mouse-x - self.last-x, self.mouse-y - self.last-y);
+                        self.last-x = self.mouse-x;
+                        self.last-y = self.mouse-y;
+                    }
+                }
+            }
+            SideButton {
+                x: 14px;
+                y: (parent.height - self.height) / 2;
+                icon: "M 10 3 L 5 8 L 10 13";
+                enabled: root.has-previous;
+                clicked => { root.previous(); }
+            }
+            SideButton {
+                x: parent.width - self.width - 14px;
+                y: (parent.height - self.height) / 2;
+                icon: "M 6 3 L 11 8 L 6 13";
+                enabled: root.has-next;
+                clicked => { root.next(); }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.rule;
+        }
+        Rectangle {
+            height: 24px;
+            background: Theme.chrome;
+            HorizontalLayout {
+                Panel { text: root.status.position; }
+                Panel { text: root.status.created; }
+                Panel { text: root.status.size; }
+                Panel { text: root.status.annotations; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                Panel {
+                    text: root.status.hint;
+                    rule-left: true;
+                }
+                Panel {
+                    text: root.status.zoom;
+                    rule-left: true;
+                }
+            }
+        }
+    }
+    if root.delete-open: Modal {
+        card-width: 440px;
+        cancelled => { root.delete-open = false; }
+        accepted => { }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: root.delete-title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.delete-text;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+        Footer {
+            HorizontalLayout {
+                spacing: 8px;
+                DialogButton {
+                    text: Texts.delete-confirm;
+                    icon: "M 3 4.5 L 13 4.5 M 6.5 4.5 L 6.5 3 L 9.5 3 L 9.5 4.5 M 4.5 4.5 L 5.1 13.5 L 10.9 13.5 L 11.5 4.5";
+                    danger: true;
+                    clicked => { root.delete-confirmed(); }
+                }
+                DialogButton {
+                    text: Texts.cancel;
+                    clicked => { root.delete-open = false; }
+                }
+            }
+        }
+    }
+}

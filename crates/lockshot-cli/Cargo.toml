@@ -1,0 +1,27 @@
+[package]
+name = "lockshot-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "lockshot-cli"
+path = "src/main.rs"
+
+[dependencies]
+lockshot-core.workspace = true
+lockshot-crypto.workspace = true
+lockshot-gallery.workspace = true
+lockshot-vault.workspace = true
+secrecy.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+lockshot-platform-windows.workspace = true
+
+[build-dependencies]
+embed-resource.workspace = true
+
+[lints]
+workspace = true

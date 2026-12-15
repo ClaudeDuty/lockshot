@@ -1,0 +1,13 @@
+[package]
+name = "lockshot-platform-x11"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+
+[lints.clippy]
+# OS code: unsafe is allowed here, but every block needs a SAFETY comment.
+undocumented_unsafe_blocks = "deny"

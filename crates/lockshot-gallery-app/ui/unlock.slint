@@ -1,0 +1,153 @@
+// Unlocking the active gallery: its name, the password, and the auto-lock note. When its folder
+// is missing: why, trying again and, on a drive that is there, creating it again.
+
+import { Spinner } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { Card, LockIcon, PasswordField, PrimaryButton, StandardButton } from "widgets.slint";
+import { Galleries, GalleriesMenu } from "gallery.slint";
+
+export component UnlockScreen inherits Rectangle {
+    // The gallery's own name: data, not a text of the program.
+    in property <string> gallery-name;
+    in property <bool> busy;
+    in property <string> error;
+    in property <int> length;
+    // The gallery's folder was not found; `can-recreate` when its drive is there.
+    in property <bool> missing;
+    in property <bool> can-recreate;
+    callback edited(string);
+    callback unlock();
+    callback retry();
+    callback recreate();
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            Card {
+                width: 380px;
+                VerticalLayout {
+                    padding: 32px;
+                    spacing: 16px;
+                    HorizontalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 56px;
+                            height: 56px;
+                            border-radius: 28px;
+                            background: Theme.accent;
+                            LockIcon {
+                                width: 26px;
+                                height: 26px;
+                                stroke: Theme.on-accent;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: root.gallery-name;
+                            font-size: 24px;
+                            font-weight: 600;
+                            color: Theme.text;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                        if !root.missing: Text {
+                            text: Texts.unlock-intro;
+                            font-size: 14px;
+                            color: Theme.muted;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                    if !root.missing: VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: Texts.password-label;
+                            font-size: 14px;
+                            color: Theme.text;
+                        }
+                        password := PasswordField {
+                            length: root.length;
+                            init => { self.take-focus(); }
+                            edited(text) => { root.edited(text); }
+                            submitted => { root.unlock(); }
+                        }
+                    }
+                    if root.error != "": Text {
+                        text: root.error;
+                        font-size: 13px;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                    }
+                    if root.busy: HorizontalLayout {
+                        alignment: center;
+                        spacing: 8px;
+                        height: 34px;
+                        Spinner {
+                            indeterminate: true;
+                            width: 20px;
+                            height: 20px;
+                            y: (parent.height - self.height) / 2;
+                        }
+                        Text {
+                            text: Texts.unlocking;
+                            color: Theme.muted;
+                            vertical-alignment: center;
+                        }
+                    }
+                    if !root.busy && !root.missing: PrimaryButton {
+                        text: Texts.unlock-button;
+                        enabled: root.length > 0;
+                        clicked => { root.unlock(); }
+                    }
+                    if root.missing && root.can-recreate: PrimaryButton {
+                        text: Texts.recreate-button;
+                        clicked => { root.recreate(); }
+                    }
+                    // As wide as the button above it.
+                    if root.missing: StandardButton {
+                        text: Texts.try-again;
+                        clicked => { root.retry(); }
+                    }
+                    // Another gallery, a new one or one to add: without unlocking this one.
+                    HorizontalLayout {
+                        alignment: center;
+                        other := Rectangle {
+                            height: 24px;
+                            width: other-text.preferred-width;
+                            other-text := Text {
+                                text: Texts.galleries-other;
+                                font-size: 13px;
+                                color: Theme.accent;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    Galleries.refresh();
+                                    other-menu.show();
+                                }
+                            }
+                            other-menu := GalleriesMenu {
+                                x: (parent.width - self.width) / 2;
+                                y: parent.height + 2px;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Text {
+        x: 16px;
+        y: parent.height - 40px;
+        width: parent.width - 32px;
+        horizontal-alignment: center;
+        text: Texts.auto-lock-note;
+        visible: !root.missing;
+        font-size: 12px;
+        color: Theme.muted;
+        wrap: word-wrap;
+    }
+}

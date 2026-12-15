@@ -1,0 +1,289 @@
+// Creating the first gallery: a name, an empty folder, the password twice and the
+// warning that a lost password cannot be recovered, then the public-key algorithm with an
+// advanced panel for the cipher and the hash. Also creating a gallery again in place of
+// one whose folder was not found, starting from its name and folder, with a way back.
+
+import { Spinner } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Texts } from "texts.slint";
+import { Icon } from "gallery.slint";
+import { Choice } from "choice.slint";
+
+// The algorithms a new gallery is created with. Rust fills the names and the notes, and
+// fills the notes again when a choice changes.
+export global SuiteChoice {
+    in property <[string]> kems;
+    in property <[string]> aeads;
+    in property <[string]> kdfs;
+    in-out property <int> kem;
+    in-out property <int> aead;
+    in-out property <int> kdf;
+    // About the chosen algorithm, and warnings such as no protection against quantum computers.
+    in property <string> notes;
+    in property <string> warnings;
+    in-out property <bool> advanced;
+    callback changed();
+}
+import { Card, PasswordField, PrimaryButton, StandardButton, TextField } from "widgets.slint";
+
+component Label inherits Text {
+    font-size: 14px;
+    color: Theme.text;
+}
+
+export component CreateScreen inherits Rectangle {
+    // The chosen place's path, empty until one is chosen.
+    in property <string> folder;
+    // Where the gallery's own folder will be, as a sentence; empty without a place or a name.
+    in property <string> destination;
+    callback name-edited(string);
+    in property <bool> busy;
+    in property <string> error;
+    in property <int> password-length;
+    in property <int> again-length;
+    // Creating a missing gallery again: other heading, the old name to start from, and Back.
+    in property <bool> recreating;
+    // Creating another gallery while one exists: Back returns to it.
+    in property <bool> can-go-back;
+    in property <string> initial-name;
+    callback back();
+    // Opens a gallery that exists but is not in the list, instead of creating one.
+    callback open-existing();
+    // Field 0 is the password, field 1 its repetition.
+    // A password field changed: the password (0) or its repetition (1).
+    callback password-edited(int, string);
+    callback pick-folder();
+    callback create(string);
+    property <bool> ready: name-field.text != "" && root.folder != "" && root.password-length > 0 && root.again-length > 0;
+    function submit() {
+        if (root.ready && !root.busy) {
+            root.create(name-field.text);
+        }
+    }
+    // Scrolls when the card is taller than the window (the advanced panel open).
+    flick := Flickable {
+        content-height: column.height;
+        column := VerticalLayout {
+            width: flick.width;
+            height: max(flick.height, self.preferred-height);
+            alignment: center;
+            padding: 16px;
+            HorizontalLayout {
+                alignment: center;
+                Card {
+                    width: 440px;
+                    VerticalLayout {
+                        padding: 32px;
+                        spacing: 14px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            Text {
+                                text: root.recreating ? Texts.recreate-heading : Texts.create-heading;
+                                font-size: 24px;
+                                font-weight: 600;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: root.recreating ? Texts.recreate-intro : Texts.create-intro;
+                                font-size: 14px;
+                                color: Theme.muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Label { text: Texts.name-label; }
+                            name-field := TextField {
+                                edited(text) => { root.name-edited(text); }
+                                init => {
+                                    self.text = root.initial-name;
+                                    self.take-focus();
+                                }
+                                submitted => { root.submit(); }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Label { text: Texts.folder-label; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: root.folder == "" ? Texts.folder-none : root.folder;
+                                    color: root.folder == "" ? Theme.muted : Theme.text;
+                                    font-size: 14px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    horizontal-stretch: 1;
+                                }
+                                StandardButton {
+                                    text: Texts.folder-choose;
+                                    clicked => { root.pick-folder(); }
+                                }
+                            }
+                            if root.destination != "": Text {
+                                text: root.destination;
+                                font-size: 12px;
+                                color: Theme.muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Label { text: Texts.password-label; }
+                            PasswordField {
+                                length: root.password-length;
+                                edited(text) => { root.password-edited(0, text); }
+                                submitted => { root.submit(); }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Label { text: Texts.password-again-label; }
+                            PasswordField {
+                                length: root.again-length;
+                                edited(text) => { root.password-edited(1, text); }
+                                submitted => { root.submit(); }
+                            }
+                        }
+                        Text {
+                            text: Texts.password-warning;
+                            font-size: 13px;
+                            color: Theme.muted;
+                            wrap: word-wrap;
+                        }
+                        VerticalLayout {
+                            spacing: 6px;
+                            Label { text: Texts.algorithm-label; }
+                            Choice {
+                                options: SuiteChoice.kems;
+                                index: SuiteChoice.kem;
+                                chosen(i) => {
+                                    SuiteChoice.kem = i;
+                                    SuiteChoice.changed();
+                                }
+                            }
+                            Text {
+                                text: Texts.algorithm-later + "\n" + SuiteChoice.notes;
+                                font-size: 13px;
+                                color: Theme.muted;
+                                wrap: word-wrap;
+                            }
+                            if SuiteChoice.warnings != "": Text {
+                                text: SuiteChoice.warnings;
+                                font-size: 13px;
+                                color: Theme.danger;
+                                wrap: word-wrap;
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            Rectangle {
+                                height: 24px;
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon {
+                                            commands: SuiteChoice.advanced ? "M 4 6 L 8 10 L 12 6" : "M 6 4 L 10 8 L 6 12";
+                                            stroke: Theme.accent;
+                                        }
+                                    }
+                                    Text {
+                                        text: Texts.algorithm-advanced;
+                                        font-size: 13px;
+                                        color: Theme.accent;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { SuiteChoice.advanced = !SuiteChoice.advanced; }
+                                }
+                            }
+                        }
+                        // One under the other: side by side, the names did not fit.
+                        if SuiteChoice.advanced: VerticalLayout {
+                            spacing: 12px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                Label { text: Texts.algorithm-cipher-label; }
+                                Choice {
+                                    options: SuiteChoice.aeads;
+                                    index: SuiteChoice.aead;
+                                    chosen(i) => {
+                                        SuiteChoice.aead = i;
+                                        SuiteChoice.changed();
+                                    }
+                                }
+                            }
+                            VerticalLayout {
+                                spacing: 6px;
+                                Label { text: Texts.algorithm-hash-label; }
+                                Choice {
+                                    options: SuiteChoice.kdfs;
+                                    index: SuiteChoice.kdf;
+                                    chosen(i) => {
+                                        SuiteChoice.kdf = i;
+                                        SuiteChoice.changed();
+                                    }
+                                }
+                            }
+                        }
+                        if root.error != "": Text {
+                            text: root.error;
+                            font-size: 13px;
+                            color: Theme.danger;
+                            wrap: word-wrap;
+                        }
+                        if root.busy: HorizontalLayout {
+                            alignment: center;
+                            spacing: 8px;
+                            height: 34px;
+                            Spinner {
+                                indeterminate: true;
+                                width: 20px;
+                                height: 20px;
+                                y: (parent.height - self.height) / 2;
+                            }
+                            Text {
+                                text: Texts.creating;
+                                color: Theme.muted;
+                                vertical-alignment: center;
+                            }
+                        }
+                        if !root.busy: HorizontalLayout {
+                            spacing: 8px;
+                            if root.recreating || root.can-go-back: StandardButton {
+                                text: Texts.back;
+                                clicked => { root.back(); }
+                            }
+                            PrimaryButton {
+                                horizontal-stretch: 1;
+                                text: Texts.create-button;
+                                enabled: root.ready;
+                                clicked => { root.submit(); }
+                            }
+                        }
+                        if !root.busy: HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                height: 24px;
+                                width: existing-text.preferred-width;
+                                existing-text := Text {
+                                    text: Texts.open-existing;
+                                    font-size: 13px;
+                                    color: Theme.accent;
+                                }
+                                TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.open-existing(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

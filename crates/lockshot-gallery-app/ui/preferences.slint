@@ -1,0 +1,390 @@
+// The Preferences window: pages on the left, each a list of settings with their control
+// on the right. Every change is saved at once; Rust fills the texts and the values.
+
+import { Theme } from "theme.slint";
+import { Choice } from "choice.slint";
+import { ScrollPage } from "scroll_page.slint";
+import { StandardButton, TextField } from "widgets.slint";
+
+export enum PrefsPage { general, capture, gallery }
+
+// The settings that are on or off.
+export enum PrefsSwitch { autostart, wheel, store-on-copy, store-on-save, full-screen, private-clipboard }
+
+// The two shortcut fields.
+export enum PrefsShortcut { capture, gallery }
+
+export global PrefsTexts {
+    in property <string> window-title;
+    in property <string> page-general;
+    in property <string> page-capture;
+    in property <string> page-gallery;
+    in property <string> language;
+    in property <string> language-note;
+    in property <string> autostart;
+    in property <string> wheel;
+    in property <string> capture-shortcut;
+    in property <string> gallery-shortcut;
+    in property <string> shortcut-hint;
+    in property <string> shortcut-recording;
+    in property <string> shortcut-print-screen;
+    in property <string> shortcut-off;
+    in property <string> store-on-copy;
+    in property <string> store-on-save;
+    in property <string> full-screen;
+    in property <string> full-screen-note;
+    in property <string> private-clipboard;
+    in property <string> file-name;
+    in property <string> file-name-note;
+    in property <string> lock;
+    in property <string> lock-note;
+    in property <string> close;
+}
+
+export component PageButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+    callback clicked;
+    height: 34px;
+    border-radius: 4px;
+    background: root.current ? Theme.hover : touch.has-hover ? Theme.menu-hover : transparent;
+    if root.current: Rectangle {
+        x: 0;
+        y: (parent.height - 16px) / 2;
+        width: 3px;
+        height: 16px;
+        border-radius: 1.5px;
+        background: Theme.accent;
+    }
+    Text {
+        x: 14px;
+        text: root.text;
+        font-size: 14px;
+        font-weight: root.current ? 600 : 400;
+        color: Theme.text;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+// An on/off switch, drawn with the Theme's colors.
+component Switch inherits Rectangle {
+    in property <bool> checked;
+    callback toggled(bool);
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: root.checked ? 0 : 1px;
+    border-color: Theme.muted;
+    background: root.checked ? Theme.accent : transparent;
+    Rectangle {
+        x: root.checked ? parent.width - 16px : 4px;
+        y: (parent.height - self.height) / 2;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: root.checked ? Theme.on-accent : Theme.muted;
+        animate x { duration: 120ms; }
+    }
+    touch := TouchArea {
+        clicked => { root.toggled(!root.checked); }
+    }
+}
+
+// A label, an optional note under it, and the setting's control on the right.
+export component Row inherits Rectangle {
+    in property <string> label;
+    in property <string> note;
+    // No min-height here: an explicit one would replace the layout's, and a long note would
+    // be cut instead of making the row taller.
+    border-radius: 4px;
+    background: Theme.surface;
+    border-width: 1px;
+    border-color: Theme.line;
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 16px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            min-height: 36px;
+            spacing: 2px;
+            Text {
+                text: root.label;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            if root.note != "": Text {
+                text: root.note;
+                font-size: 12px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            @children
+        }
+    }
+}
+
+// A row with a switch.
+component SwitchRow inherits Row {
+    in property <bool> checked;
+    callback toggled(bool);
+    Switch {
+        checked: root.checked;
+        toggled(on) => { root.toggled(on); }
+    }
+}
+
+// Shows a shortcut; clicked, it listens to the next keys pressed and hands each to Rust.
+component ShortcutField inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> recording;
+    callback pressed(string, bool, bool, bool, bool);
+    width: 220px;
+    height: 32px;
+    border-radius: 4px;
+    border-width: 1px;
+    border-color: root.recording ? Theme.accent : Theme.line;
+    background: Theme.field;
+    Text {
+        x: 10px;
+        width: parent.width - 20px;
+        text: root.text;
+        font-size: 13px;
+        color: root.recording ? Theme.muted : Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    keys := FocusScope {
+        focus-changed-event => {
+            if (!self.has-focus) {
+                root.recording = false;
+            }
+        }
+        key-pressed(event) => {
+            if (!root.recording) {
+                return reject;
+            }
+            if (event.text == Key.Escape) {
+                root.recording = false;
+                return accept;
+            }
+            root.pressed(event.text, event.modifiers.control, event.modifiers.alt, event.modifiers.shift, event.modifiers.meta);
+            accept
+        }
+    }
+    TouchArea {
+        clicked => {
+            root.recording = true;
+            keys.focus();
+        }
+    }
+}
+
+export component PreferencesWindow inherits Window {
+    in-out property <PrefsPage> page: PrefsPage.general;
+    in property <[string]> languages;
+    in property <int> language-index;
+    in property <bool> autostart;
+    in property <bool> wheel-down-grows;
+    in property <string> capture-shortcut;
+    in property <string> gallery-shortcut;
+    in-out property <bool> recording-capture;
+    in-out property <bool> recording-gallery;
+    // Why the last key pressed in a shortcut field was not taken; empty when it was.
+    in property <string> shortcut-error;
+    in property <bool> store-on-copy;
+    in property <bool> store-on-save;
+    in property <bool> keep-full-screen;
+    in property <bool> private-clipboard;
+    in property <string> file-name;
+    in property <string> file-name-example;
+    in property <[string]> lock-options;
+    in property <int> lock-index;
+    // A failure to save, shown under the page.
+    in property <string> error;
+    callback language-chosen(int);
+    callback switched(PrefsSwitch, bool);
+    callback shortcut-pressed(PrefsShortcut, string, bool, bool, bool, bool);
+    callback shortcut-reset(PrefsShortcut);
+    callback file-name-edited(string);
+    callback lock-chosen(int);
+    callback close-requested();
+    title: PrefsTexts.window-title;
+    preferred-width: 840px;
+    preferred-height: 600px;
+    min-width: 740px;
+    min-height: 480px;
+    default-font-family: "Segoe UI";
+    background: Theme.background;
+    changed page => { pages.to-start(); }
+    HorizontalLayout {
+        VerticalLayout {
+            width: 190px;
+            padding: 12px;
+            spacing: 2px;
+            PageButton {
+                text: PrefsTexts.page-general;
+                current: root.page == PrefsPage.general;
+                clicked => { root.page = PrefsPage.general; }
+            }
+            PageButton {
+                text: PrefsTexts.page-capture;
+                current: root.page == PrefsPage.capture;
+                clicked => { root.page = PrefsPage.capture; }
+            }
+            PageButton {
+                text: PrefsTexts.page-gallery;
+                current: root.page == PrefsPage.gallery;
+                clicked => { root.page = PrefsPage.gallery; }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+            }
+        }
+        VerticalLayout {
+            padding: 20px;
+            padding-left: 8px;
+            spacing: 12px;
+            Text {
+                text: root.page == PrefsPage.general ? PrefsTexts.page-general
+                    : root.page == PrefsPage.capture ? PrefsTexts.page-capture
+                    : PrefsTexts.page-gallery;
+                font-size: 24px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            // The rows take the page's width, so long labels wrap instead of pushing the
+            // controls out of view.
+            pages := ScrollPage {
+                if root.page == PrefsPage.general: VerticalLayout {
+                    spacing: 6px;
+                    Row {
+                        label: PrefsTexts.language;
+                        note: PrefsTexts.language-note;
+                        Choice {
+                            options: root.languages;
+                            index: root.language-index;
+                            chosen(i) => { root.language-chosen(i); }
+                        }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.autostart;
+                        checked: root.autostart;
+                        toggled(on) => { root.switched(PrefsSwitch.autostart, on); }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.wheel;
+                        checked: root.wheel-down-grows;
+                        toggled(on) => { root.switched(PrefsSwitch.wheel, on); }
+                    }
+                }
+                if root.page == PrefsPage.capture: VerticalLayout {
+                    spacing: 6px;
+                    Row {
+                        label: PrefsTexts.capture-shortcut;
+                        note: root.recording-capture && root.shortcut-error != ""
+                            ? root.shortcut-error : PrefsTexts.shortcut-hint;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ShortcutField {
+                                text: self.recording ? PrefsTexts.shortcut-recording : root.capture-shortcut;
+                                recording <=> root.recording-capture;
+                                pressed(text, ctrl, alt, shift, win) => {
+                                    root.shortcut-pressed(PrefsShortcut.capture, text, ctrl, alt, shift, win);
+                                }
+                            }
+                            StandardButton {
+                                text: PrefsTexts.shortcut-print-screen;
+                                clicked => { root.shortcut-reset(PrefsShortcut.capture); }
+                            }
+                        }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.store-on-copy;
+                        checked: root.store-on-copy;
+                        toggled(on) => { root.switched(PrefsSwitch.store-on-copy, on); }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.store-on-save;
+                        checked: root.store-on-save;
+                        toggled(on) => { root.switched(PrefsSwitch.store-on-save, on); }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.full-screen;
+                        note: PrefsTexts.full-screen-note;
+                        checked: root.keep-full-screen;
+                        toggled(on) => { root.switched(PrefsSwitch.full-screen, on); }
+                    }
+                    SwitchRow {
+                        label: PrefsTexts.private-clipboard;
+                        checked: root.private-clipboard;
+                        toggled(on) => { root.switched(PrefsSwitch.private-clipboard, on); }
+                    }
+                    Row {
+                        label: PrefsTexts.file-name;
+                        note: PrefsTexts.file-name-note + "\n" + root.file-name-example;
+                        TextField {
+                            width: 260px;
+                            text: root.file-name;
+                            edited(text) => { root.file-name-edited(text); }
+                        }
+                    }
+                }
+                if root.page == PrefsPage.gallery: VerticalLayout {
+                    spacing: 6px;
+                    Row {
+                        label: PrefsTexts.gallery-shortcut;
+                        note: root.recording-gallery && root.shortcut-error != ""
+                            ? root.shortcut-error : PrefsTexts.shortcut-hint;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            ShortcutField {
+                                text: self.recording ? PrefsTexts.shortcut-recording : root.gallery-shortcut;
+                                recording <=> root.recording-gallery;
+                                pressed(text, ctrl, alt, shift, win) => {
+                                    root.shortcut-pressed(PrefsShortcut.gallery, text, ctrl, alt, shift, win);
+                                }
+                            }
+                            StandardButton {
+                                text: PrefsTexts.shortcut-off;
+                                clicked => { root.shortcut-reset(PrefsShortcut.gallery); }
+                            }
+                        }
+                    }
+                    Row {
+                        label: PrefsTexts.lock;
+                        note: PrefsTexts.lock-note;
+                        Choice {
+                            options: root.lock-options;
+                            index: root.lock-index;
+                            chosen(i) => { root.lock-chosen(i); }
+                        }
+                    }
+                }
+            }
+            if root.error != "": Text {
+                text: root.error;
+                font-size: 13px;
+                color: Theme.danger;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                alignment: end;
+                StandardButton {
+                    text: PrefsTexts.close;
+                    clicked => { root.close-requested(); }
+                }
+            }
+        }
+    }
+}

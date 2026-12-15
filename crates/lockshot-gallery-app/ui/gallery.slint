@@ -1,0 +1,1168 @@
+// The main window once the gallery is unlocked, as approved on the mockup: a toolbar with icons
+// and text, a thin notice bar, one grid scrolling by day, a context menu and a status bar made
+// of panels. The actions arrive in the next step; for now their buttons are disabled.
+
+import { ScrollView } from "std-widgets.slint";
+import { Theme, ThemeChoice } from "theme.slint";
+import { Texts } from "texts.slint";
+
+export struct ThumbData {
+    // The capture's place in reading order, day after day: what the selection counts.
+    index: int,
+    image: image,
+    // "Capture 26", or empty for one that cannot be shown.
+    title: string,
+    // "06:27:51 · 994 × 739".
+    details: string,
+    is-new: bool,
+    // Re-edited at least once: a pencil in the picture's corner. When, and how many
+    // earlier versions, are in its Properties.
+    edited: bool,
+    // Why the capture cannot be shown, or empty.
+    problem: string,
+    selected: bool,
+}
+
+export struct DayData {
+    title: string,
+    count: string,
+    thumbs: [ThumbData],
+}
+
+// One line of the Properties dialog.
+// One earlier version of a capture, in the versions dialog.
+export struct VersionRow {
+    number: int,
+    thumbnail: image,
+    // "Version 2".
+    title: string,
+    // "Saved 12/08/2026 14:03:05 · 994 × 739".
+    details: string,
+}
+
+export struct PropertyRow {
+    label: string,
+    value: string,
+}
+
+// The status bar's panels; an empty one is not shown.
+export struct StatusData {
+    total: string,
+    selected: string,
+    created: string,
+    size: string,
+    unlocked: string,
+    percent: string,
+}
+
+// Icons are drawn as paths on a 16 × 16 grid, with the text's color.
+export component Icon inherits Path {
+    width: 16px;
+    height: 16px;
+    viewbox-width: 16;
+    viewbox-height: 16;
+    stroke-width: 1.2px;
+    fill: transparent;
+}
+
+export component ToolButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    height: 30px;
+    // As wide as its icon and text: the toolbar's spare room stays at its end.
+    horizontal-stretch: 0;
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: touch.has-hover && root.enabled ? Theme.rule : transparent;
+    background: touch.has-hover && root.enabled ? Theme.hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                commands: root.icon;
+                stroke: root.enabled ? Theme.text : Theme.muted;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: root.enabled ? Theme.text : Theme.muted;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MenuRow inherits Rectangle {
+    in property <string> text;
+    in property <string> shortcut;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+    // A menu of choices keeps room for a check mark before each.
+    in property <bool> checkable;
+    in property <bool> checked;
+    callback activated;
+    height: 30px;
+    border-radius: 3px;
+    background: touch.has-hover && root.enabled ? Theme.menu-hover : transparent;
+    HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 16px;
+        if root.checkable: VerticalLayout {
+            alignment: center;
+            Icon {
+                commands: "M 3 8.5 L 6.5 12 L 13 4.5";
+                stroke: root.checked ? Theme.text : transparent;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 13px;
+            color: !root.enabled ? Theme.muted : root.danger ? Theme.danger : Theme.text;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+        }
+        Text {
+            text: root.shortcut;
+            font-size: 13px;
+            color: Theme.muted;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.activated(); }
+    }
+}
+
+// The galleries the user has (several galleries with a name): switching to another locks
+// the open one first. Rust fills `rows` on `refresh`, right before the menu shows.
+export struct GalleryRow {
+    name: string,
+    current: bool,
+}
+
+export global Galleries {
+    in property <[GalleryRow]> rows;
+    callback refresh();
+    callback chosen(int);
+    callback create();
+    callback add();
+    callback remove();
+}
+
+// The menu of the Galleries button, also offered on the unlock screen.
+export component GalleriesMenu inherits PopupWindow {
+    width: 300px;
+    Rectangle {
+        background: Theme.content;
+        border-width: 1px;
+        border-color: Theme.rule;
+        drop-shadow-blur: 12px;
+        drop-shadow-offset-y: 4px;
+        drop-shadow-color: #00000029;
+        VerticalLayout {
+            padding: 3px;
+            for row[i] in Galleries.rows: MenuRow {
+                text: row.name;
+                checkable: true;
+                checked: row.current;
+                activated => {
+                    Galleries.chosen(i);
+                    root.close();
+                }
+            }
+            Rectangle {
+                height: 7px;
+                Rectangle {
+                    height: 1px;
+                    background: Theme.rule;
+                }
+            }
+            MenuRow {
+                text: Texts.galleries-new;
+                activated => {
+                    Galleries.create();
+                    root.close();
+                }
+            }
+            MenuRow {
+                text: Texts.galleries-add;
+                activated => {
+                    Galleries.add();
+                    root.close();
+                }
+            }
+            MenuRow {
+                text: Texts.galleries-remove;
+                danger: true;
+                activated => {
+                    Galleries.remove();
+                    root.close();
+                }
+            }
+        }
+    }
+}
+
+component Thumb inherits Rectangle {
+    in property <ThumbData> data;
+    in property <length> picture-height;
+    callback pressed(int, bool, bool);
+    callback context(int, length, length);
+    callback opened(int);
+    border-radius: 3px;
+    border-width: 1px;
+    border-color: root.data.selected ? Theme.selection-line : transparent;
+    background: root.data.selected ? Theme.selection : transparent;
+    VerticalLayout {
+        padding: 4px;
+        spacing: 3px;
+        Rectangle {
+            height: root.picture-height;
+            border-width: 1px;
+            border-color: touch.has-hover ? Theme.muted : Theme.rule;
+            background: Theme.content;
+            clip: true;
+            if root.data.problem == "": Image {
+                x: 1px;
+                y: 1px;
+                width: parent.width - 2px;
+                height: parent.height - 2px;
+                source: root.data.image;
+                image-fit: contain;
+            }
+            if root.data.edited && root.data.problem == "": Rectangle {
+                x: parent.width - self.width - 4px;
+                y: parent.height - self.height - 4px;
+                width: 20px;
+                height: 20px;
+                border-radius: 3px;
+                border-width: 1px;
+                border-color: Theme.rule;
+                background: Theme.surface;
+                Icon {
+                    x: 2px;
+                    y: 2px;
+                    commands: "M 3 13 L 4 9.5 L 11 2.5 L 13.5 5 L 6.5 12 Z";
+                    stroke: Theme.text;
+                }
+            }
+            if root.data.problem != "": Text {
+                x: 6px;
+                width: parent.width - 12px;
+                text: root.data.problem;
+                font-size: 12px;
+                color: Theme.danger;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+            }
+        }
+        HorizontalLayout {
+            spacing: 4px;
+            Text {
+                text: root.data.title;
+                font-size: 12px;
+                color: Theme.text;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+            if root.data.is-new: Text {
+                text: Texts.badge-new;
+                font-size: 11px;
+                font-weight: 600;
+                color: Theme.accent;
+            }
+        }
+        Text {
+            text: root.data.details;
+            font-size: 11px;
+            color: Theme.muted;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        double-clicked => { root.opened(root.data.index); }
+        pointer-event(event) => {
+            if (event.kind != PointerEventKind.down) {
+                return;
+            }
+            if (event.button == PointerEventButton.left) {
+                root.pressed(root.data.index, event.modifiers.control, event.modifiers.shift);
+            } else if (event.button == PointerEventButton.right) {
+                root.context(root.data.index, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y);
+            }
+        }
+    }
+}
+
+// A panel of the status bar, with a rule on its right (or left) side.
+export component Panel inherits Rectangle {
+    in property <string> text;
+    in property <bool> rule-left;
+    width: label.preferred-width + 20px;
+    label := Text {
+        text: root.text;
+        font-size: 12px;
+        color: Theme.text;
+    }
+    Rectangle {
+        x: root.rule-left ? 0 : parent.width - 1px;
+        width: 1px;
+        background: Theme.rule;
+    }
+}
+
+// A dialog over the window: the rest of the window is dimmed and does not react. Escape cancels
+// and Enter accepts.
+export component Modal inherits Rectangle {
+    in property <length> card-width <=> card.width;
+    callback cancelled();
+    callback accepted();
+    background: #00000060;
+    TouchArea { }
+    keys := FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.cancelled();
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                root.accepted();
+                return accept;
+            }
+            accept
+        }
+    }
+    // Centered explicitly: a width set through a two-way binding does not center the card.
+    card := Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        height: content.preferred-height;
+        background: Theme.surface;
+        border-radius: 8px;
+        border-width: 1px;
+        border-color: Theme.line;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 8px;
+        drop-shadow-color: #0000003c;
+        clip: true;
+        content := VerticalLayout {
+            @children
+        }
+    }
+}
+
+// The bottom band of a dialog, holding its buttons.
+export component Footer inherits Rectangle {
+    background: Theme.background;
+    VerticalLayout {
+        padding: 24px;
+        @children
+    }
+}
+
+export component DialogButton inherits Rectangle {
+    in property <string> text;
+    in property <string> icon;
+    in property <bool> danger;
+    callback clicked;
+    height: 34px;
+    horizontal-stretch: 1;
+    border-radius: 4px;
+    border-width: root.danger ? 0 : 1px;
+    border-color: Theme.line;
+    background: root.danger
+        ? (touch.has-hover ? Theme.danger.darker(10%) : Theme.danger)
+        : (touch.has-hover ? Theme.hover : Theme.surface);
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        if root.icon != "": VerticalLayout {
+            alignment: center;
+            Icon {
+                commands: root.icon;
+                stroke: root.danger ? Theme.on-accent : Theme.text;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: 14px;
+            font-weight: root.danger ? 600 : 400;
+            color: root.danger ? Theme.on-accent : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GalleryScreen inherits Rectangle {
+    in property <[DayData]> days;
+    in-out property <string> notice;
+    in property <StatusData> status;
+    // The thumbnails' size, in percent of the default.
+    in property <int> zoom: 100;
+    callback pressed(int, bool, bool);
+    callback context-opened(int);
+    callback clear-selection();
+    callback select-all();
+    callback zoom-by(int);
+    // Any use that Rust does not see otherwise, such as scrolling: the idle time starts again.
+    callback used();
+    // What the selection allows.
+    in property <bool> can-copy;
+    in property <bool> can-export;
+    in property <bool> can-delete;
+    in property <bool> can-properties;
+    callback copy();
+    callback export();
+    // Opens the one selected capture in the editor.
+    callback reedit();
+    // Opens the selected captures, or the one double-clicked, each in a viewer.
+    callback open-selected();
+    callback open-one(int);
+    // Rust fills the dialog's texts, then opens it.
+    callback delete-requested();
+    callback delete-confirmed();
+    in-out property <bool> delete-open;
+    // Opens the gallery's own Settings: name, passwords, keys.
+    callback settings-requested();
+    // A capture to re-edit comes from a screen larger than the monitor: how to open it.
+    in-out property <bool> larger-open;
+    in property <string> larger-text;
+    // 0: at real size, 1: cropped as a new capture, -1: not at all.
+    callback larger-chosen(int);
+    in property <string> delete-title;
+    in property <string> delete-text;
+    callback properties-requested();
+    in-out property <bool> properties-open;
+    in property <string> properties-title;
+    in property <[PropertyRow]> properties-rows;
+    // The versions of the one selected capture: Rust fills them, then opens the dialog.
+    callback versions-requested();
+    callback restore-version(int);
+    in-out property <bool> versions-open;
+    in property <string> versions-title;
+    in property <[VersionRow]> versions-rows;
+    background: Theme.content;
+    property <length> gap: 10px;
+    property <length> cell-width: 132px * root.zoom / 100;
+    property <length> picture-height: root.cell-width * 0.62;
+    property <length> cell-height: root.picture-height + 48px;
+    // How many thumbnails fit across, the same for every day.
+    property <int> columns: max(1, floor((scroll.visible-width - 40px + root.gap) / (root.cell-width + root.gap)));
+    property <length> menu-x;
+    property <length> menu-y;
+    forward-focus: keys;
+    // The grid's shortcuts work again once a dialog closes.
+    changed delete-open => {
+        if (!self.delete-open) {
+            keys.focus();
+        }
+    }
+    changed properties-open => {
+        if (!self.properties-open) {
+            keys.focus();
+        }
+    }
+    changed versions-open => {
+        if (!self.versions-open) {
+            keys.focus();
+        }
+    }
+    VerticalLayout {
+        Rectangle {
+            height: 38px;
+            background: Theme.chrome;
+            HorizontalLayout {
+                alignment: start;
+                padding-left: 8px;
+                padding-right: 8px;
+                padding-top: 4px;
+                padding-bottom: 4px;
+                spacing: 2px;
+                ToolButton {
+                    text: Texts.copy;
+                    icon: "M 5 5 L 13.5 5 L 13.5 13.5 L 5 13.5 Z M 3 10.5 L 3 3.5 L 3.5 2.5 L 10.5 2.5";
+                    enabled: root.can-copy;
+                    clicked => { root.copy(); }
+                }
+                ToolButton {
+                    text: Texts.toolbar-export;
+                    icon: "M 8 2 L 8 10 M 4.5 6.5 L 8 10 L 11.5 6.5 M 3 13.5 L 13 13.5";
+                    enabled: root.can-export;
+                    clicked => { root.export(); }
+                }
+                ToolButton {
+                    text: Texts.delete;
+                    icon: "M 3 4.5 L 13 4.5 M 6.5 4.5 L 6.5 3 L 9.5 3 L 9.5 4.5 M 4.5 4.5 L 5.1 13.5 L 10.9 13.5 L 11.5 4.5";
+                    enabled: root.can-delete;
+                    clicked => { root.delete-requested(); }
+                }
+                Rectangle {
+                    width: 13px;
+                    Rectangle {
+                        width: 1px;
+                        height: 20px;
+                        background: Theme.rule;
+                    }
+                }
+                ToolButton {
+                    text: Texts.open;
+                    icon: "M 2 2.5 L 14 2.5 L 14 13.5 L 2 13.5 Z M 2 6 L 14 6";
+                    enabled: root.can-export;
+                    clicked => { root.open-selected(); }
+                }
+                ToolButton {
+                    text: Texts.reedit;
+                    icon: "M 3 13 L 4 9.5 L 11 2.5 L 13.5 5 L 6.5 12 Z";
+                    enabled: root.can-copy;
+                    clicked => { root.reedit(); }
+                }
+                Rectangle {
+                    width: 13px;
+                    Rectangle {
+                        width: 1px;
+                        height: 20px;
+                        background: Theme.rule;
+                    }
+                }
+                theme-button := ToolButton {
+                    text: Texts.theme;
+                    icon: "M 2.5 8 A 5.5 5.5 0 1 0 13.5 8 A 5.5 5.5 0 1 0 2.5 8 Z M 8 2.5 L 8 13.5";
+                    clicked => { theme-menu.show(); }
+                }
+                ToolButton {
+                    text: Texts.settings;
+                    icon: "M 8 5.5 A 2.5 2.5 0 1 0 8 10.5 A 2.5 2.5 0 1 0 8 5.5 Z M 8 1.5 L 8 3.5 M 8 12.5 L 8 14.5 M 1.5 8 L 3.5 8 M 12.5 8 L 14.5 8 M 3.4 3.4 L 4.8 4.8 M 11.2 11.2 L 12.6 12.6 M 3.4 12.6 L 4.8 11.2 M 11.2 4.8 L 12.6 3.4";
+                    clicked => { root.settings-requested(); }
+                }
+                galleries-button := ToolButton {
+                    text: Texts.galleries;
+                    icon: "M 2 4 L 6 4 L 7.5 5.5 L 14 5.5 L 14 13 L 2 13 Z";
+                    clicked => {
+                        Galleries.refresh();
+                        galleries-menu.show();
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.rule;
+        }
+        if root.notice != "": Rectangle {
+            vertical-stretch: 0;
+            background: Theme.notice;
+            VerticalLayout {
+                HorizontalLayout {
+                    padding-left: 14px;
+                    padding-right: 10px;
+                    padding-top: 7px;
+                    padding-bottom: 7px;
+                    spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 14px;
+                            height: 14px;
+                            border-radius: 7px;
+                            background: Theme.accent;
+                            Path {
+                                width: 14px;
+                                height: 14px;
+                                viewbox-width: 16;
+                                viewbox-height: 16;
+                                commands: "M 8 7 L 8 11.5 M 8 4.5 L 8 5";
+                                stroke: Theme.content;
+                                stroke-width: 1.6px;
+                            }
+                        }
+                    }
+                    Text {
+                        text: root.notice;
+                        font-size: 12px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 22px;
+                            height: 22px;
+                            border-radius: 3px;
+                            background: close.has-hover ? Theme.hover : transparent;
+                            Path {
+                                width: 10px;
+                                height: 10px;
+                                viewbox-width: 16;
+                                viewbox-height: 16;
+                                commands: "M 2 2 L 14 14 M 14 2 L 2 14";
+                                stroke: Theme.muted;
+                                stroke-width: 2px;
+                            }
+                            close := TouchArea {
+                                clicked => { root.notice = ""; }
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    height: 1px;
+                    background: Theme.rule;
+                }
+            }
+        }
+        scroll := ScrollView {
+            vertical-stretch: 1;
+            scrolled => { root.used(); }
+            // Said explicitly: the scroll view does not take the content's size from an element
+            // with a fixed height, and would center it in a viewport of its own height instead.
+            content-width: self.visible-width;
+            content-height: max(grid.preferred-height, self.visible-height);
+            Rectangle {
+                x: 0;
+                y: 0;
+                width: scroll.visible-width;
+                height: scroll.content-height;
+                // The empty space: a click there clears the selection, Ctrl + wheel resizes.
+                TouchArea {
+                    clicked => {
+                        keys.focus();
+                        root.clear-selection();
+                    }
+                    scroll-event(event) => {
+                        if (event.modifiers.control) {
+                            root.zoom-by(event.delta-y > 0 ? 1 : -1);
+                            return accept;
+                        }
+                        reject
+                    }
+                }
+                grid := VerticalLayout {
+                    alignment: start;
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-top: 12px;
+                    padding-bottom: 16px;
+                    spacing: 14px;
+                    for day in root.days: VerticalLayout {
+                        spacing: 8px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: day.title;
+                                    font-size: 14px;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                }
+                                Text {
+                                    text: day.count;
+                                    font-size: 12px;
+                                    color: Theme.muted;
+                                    vertical-alignment: bottom;
+                                    horizontal-stretch: 1;
+                                }
+                            }
+                            Rectangle {
+                                height: 1px;
+                                background: Theme.rule;
+                            }
+                        }
+                        Rectangle {
+                            height: ceil(day.thumbs.length / root.columns) * (root.cell-height + root.gap) - root.gap;
+                            for thumb[i] in day.thumbs: Thumb {
+                                x: mod(i, root.columns) * (root.cell-width + root.gap);
+                                y: floor(i / root.columns) * (root.cell-height + root.gap);
+                                width: root.cell-width;
+                                height: root.cell-height;
+                                picture-height: root.picture-height;
+                                data: thumb;
+                                opened(index) => { root.open-one(index); }
+                                pressed(index, ctrl, shift) => {
+                                    keys.focus();
+                                    root.pressed(index, ctrl, shift);
+                                }
+                                context(index, x, y) => {
+                                    keys.focus();
+                                    root.context-opened(index);
+                                    root.menu-x = min(x, root.width - 224px);
+                                    root.menu-y = min(y, root.height - 220px);
+                                    menu.show();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.rule;
+        }
+        Rectangle {
+            height: 24px;
+            background: Theme.chrome;
+            HorizontalLayout {
+                Panel { text: root.status.total; }
+                Panel { text: root.status.selected; }
+                if root.status.created != "": Panel { text: root.status.created; }
+                if root.status.size != "": Panel { text: root.status.size; }
+                Rectangle {
+                    horizontal-stretch: 1;
+                }
+                Panel {
+                    text: root.status.unlocked;
+                    rule-left: true;
+                }
+                Rectangle {
+                    width: thumbnails.preferred-width + 20px;
+                    Rectangle {
+                        x: 0;
+                        width: 1px;
+                        background: Theme.rule;
+                    }
+                    thumbnails := HorizontalLayout {
+                        x: 10px;
+                        spacing: 6px;
+                        Text {
+                            text: Texts.thumbnails;
+                            font-size: 12px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                        Rectangle {
+                            width: 60px;
+                            Rectangle {
+                                y: (parent.height - 3px) / 2;
+                                height: 3px;
+                                background: Theme.rule;
+                            }
+                            Rectangle {
+                                x: (parent.width - 4px) * (root.zoom - 50) / 200;
+                                y: (parent.height - 11px) / 2;
+                                width: 4px;
+                                height: 11px;
+                                background: Theme.accent;
+                            }
+                        }
+                        Text {
+                            text: root.status.percent;
+                            font-size: 12px;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Keyboard shortcuts of the grid; it takes the focus on every click in the grid.
+    keys := FocusScope {
+        width: 0;
+        height: 0;
+        key-pressed(event) => {
+            if (event.modifiers.control && (event.text == "a" || event.text == "A")) {
+                root.select-all();
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "c" || event.text == "C")) {
+                if (root.can-copy) {
+                    root.copy();
+                }
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "s" || event.text == "S")) {
+                if (root.can-export) {
+                    root.export();
+                }
+                return accept;
+            }
+            if (event.modifiers.control && (event.text == "e" || event.text == "E")) {
+                if (root.can-copy) {
+                    root.reedit();
+                }
+                return accept;
+            }
+            if (event.text == Key.Delete) {
+                if (root.can-delete) {
+                    root.delete-requested();
+                }
+                return accept;
+            }
+            if (event.modifiers.alt && event.text == Key.Return) {
+                if (root.can-properties) {
+                    root.properties-requested();
+                }
+                return accept;
+            }
+            if (event.text == Key.Return) {
+                if (root.can-export) {
+                    root.open-selected();
+                }
+                return accept;
+            }
+            reject
+        }
+    }
+    menu := PopupWindow {
+        x: root.menu-x;
+        y: root.menu-y;
+        width: 224px;
+        Rectangle {
+            background: Theme.content;
+            border-width: 1px;
+            border-color: Theme.rule;
+            drop-shadow-blur: 12px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: #00000029;
+            VerticalLayout {
+                padding: 3px;
+                MenuRow {
+                    text: Texts.open;
+                    shortcut: Texts.shortcut-open;
+                    enabled: root.can-export;
+                    activated => {
+                        menu.close();
+                        root.open-selected();
+                    }
+                }
+                MenuRow {
+                    text: Texts.copy;
+                    shortcut: Texts.shortcut-copy;
+                    enabled: root.can-copy;
+                    activated => {
+                        menu.close();
+                        root.copy();
+                    }
+                }
+                MenuRow {
+                    text: Texts.export-png;
+                    shortcut: Texts.shortcut-export;
+                    enabled: root.can-export;
+                    activated => {
+                        menu.close();
+                        root.export();
+                    }
+                }
+                MenuRow {
+                    text: Texts.reedit;
+                    shortcut: Texts.shortcut-reedit;
+                    enabled: root.can-copy;
+                    activated => {
+                        menu.close();
+                        root.reedit();
+                    }
+                }
+                MenuRow {
+                    text: Texts.versions;
+                    enabled: root.can-copy;
+                    activated => {
+                        menu.close();
+                        root.versions-requested();
+                    }
+                }
+                Rectangle {
+                    height: 7px;
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.rule;
+                    }
+                }
+                MenuRow {
+                    text: Texts.properties;
+                    shortcut: Texts.shortcut-properties;
+                    enabled: root.can-properties;
+                    activated => {
+                        menu.close();
+                        root.properties-requested();
+                    }
+                }
+                MenuRow {
+                    text: Texts.delete;
+                    shortcut: Texts.shortcut-delete;
+                    enabled: root.can-delete;
+                    danger: true;
+                    activated => {
+                        menu.close();
+                        root.delete-requested();
+                    }
+                }
+            }
+        }
+    }
+    galleries-menu := GalleriesMenu {
+        x: min(galleries-button.absolute-position.x, root.width - 300px);
+        y: galleries-button.absolute-position.y + galleries-button.height + 2px;
+    }
+    theme-menu := PopupWindow {
+        x: min(theme-button.absolute-position.x, root.width - 224px);
+        y: theme-button.absolute-position.y + theme-button.height + 2px;
+        width: 224px;
+        Rectangle {
+            background: Theme.content;
+            border-width: 1px;
+            border-color: Theme.rule;
+            drop-shadow-blur: 12px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: #00000029;
+            VerticalLayout {
+                padding: 3px;
+                MenuRow {
+                    text: Texts.theme-system;
+                    checkable: true;
+                    checked: Theme.choice == ThemeChoice.system;
+                    activated => {
+                        theme-menu.close();
+                        Theme.choose(ThemeChoice.system);
+                    }
+                }
+                MenuRow {
+                    text: Texts.theme-light;
+                    checkable: true;
+                    checked: Theme.choice == ThemeChoice.light;
+                    activated => {
+                        theme-menu.close();
+                        Theme.choose(ThemeChoice.light);
+                    }
+                }
+                MenuRow {
+                    text: Texts.theme-dark;
+                    checkable: true;
+                    checked: Theme.choice == ThemeChoice.dark;
+                    activated => {
+                        theme-menu.close();
+                        Theme.choose(ThemeChoice.dark);
+                    }
+                }
+            }
+        }
+    }
+    if root.delete-open: Modal {
+        card-width: 440px;
+        cancelled => { root.delete-open = false; }
+        // Deleting needs a click on its button: Enter does not delete.
+        accepted => { }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: root.delete-title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.delete-text;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+        Footer {
+            HorizontalLayout {
+                spacing: 8px;
+                DialogButton {
+                    text: Texts.delete-confirm;
+                    icon: "M 3 4.5 L 13 4.5 M 6.5 4.5 L 6.5 3 L 9.5 3 L 9.5 4.5 M 4.5 4.5 L 5.1 13.5 L 10.9 13.5 L 11.5 4.5";
+                    danger: true;
+                    clicked => { root.delete-confirmed(); }
+                }
+                DialogButton {
+                    text: Texts.cancel;
+                    clicked => { root.delete-open = false; }
+                }
+            }
+        }
+    }
+    if root.larger-open: Modal {
+        card-width: 560px;
+        cancelled => {
+            root.larger-open = false;
+            root.larger-chosen(-1);
+        }
+        accepted => { }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 12px;
+            Text {
+                text: Texts.larger-title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+            Text {
+                text: root.larger-text;
+                font-size: 14px;
+                color: Theme.text;
+                wrap: word-wrap;
+            }
+        }
+        Footer {
+            HorizontalLayout {
+                spacing: 8px;
+                DialogButton {
+                    text: Texts.larger-real;
+                    clicked => {
+                        root.larger-open = false;
+                        root.larger-chosen(0);
+                    }
+                }
+                DialogButton {
+                    text: Texts.larger-crop;
+                    clicked => {
+                        root.larger-open = false;
+                        root.larger-chosen(1);
+                    }
+                }
+                DialogButton {
+                    text: Texts.cancel;
+                    clicked => {
+                        root.larger-open = false;
+                        root.larger-chosen(-1);
+                    }
+                }
+            }
+        }
+    }
+    if root.versions-open: Modal {
+        card-width: 520px;
+        cancelled => { root.versions-open = false; }
+        accepted => { root.versions-open = false; }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: root.versions-title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            if root.versions-rows.length == 0: Text {
+                text: Texts.versions-none;
+                font-size: 14px;
+                color: Theme.muted;
+                wrap: word-wrap;
+            }
+            ScrollView {
+                max-height: 360px;
+                preferred-height: root.versions-rows.length * 76px;
+                VerticalLayout {
+                    spacing: 8px;
+                    for row in root.versions-rows: HorizontalLayout {
+                        spacing: 12px;
+                        Rectangle {
+                            width: 96px;
+                            height: 68px;
+                            background: Theme.rule;
+                            Image {
+                                width: parent.width;
+                                height: parent.height;
+                                source: row.thumbnail;
+                                image-fit: contain;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            spacing: 4px;
+                            horizontal-stretch: 1;
+                            Text {
+                                text: row.title;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: row.details;
+                                font-size: 13px;
+                                color: Theme.muted;
+                                wrap: word-wrap;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            DialogButton {
+                                width: 110px;
+                                text: Texts.restore;
+                                clicked => { root.restore-version(row.number); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Footer {
+            HorizontalLayout {
+                alignment: end;
+                DialogButton {
+                    width: 120px;
+                    text: Texts.close;
+                    clicked => { root.versions-open = false; }
+                }
+            }
+        }
+    }
+    if root.properties-open: Modal {
+        card-width: 420px;
+        cancelled => { root.properties-open = false; }
+        accepted => { root.properties-open = false; }
+        VerticalLayout {
+            padding: 24px;
+            spacing: 16px;
+            Text {
+                text: root.properties-title;
+                font-size: 20px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            VerticalLayout {
+                spacing: 8px;
+                for row in root.properties-rows: HorizontalLayout {
+                    spacing: 16px;
+                    Text {
+                        width: 120px;
+                        text: row.label;
+                        font-size: 14px;
+                        color: Theme.muted;
+                    }
+                    Text {
+                        text: row.value;
+                        font-size: 14px;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+            }
+        }
+        Footer {
+            HorizontalLayout {
+                alignment: end;
+                DialogButton {
+                    width: 120px;
+                    text: Texts.close;
+                    clicked => { root.properties-open = false; }
+                }
+            }
+        }
+    }
+}

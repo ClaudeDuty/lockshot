@@ -1,0 +1,153 @@
+import { Theme, ThemeChoice } from "theme.slint";
+import { Texts } from "texts.slint";
+import { CreateScreen, SuiteChoice } from "create.slint";
+import { UnlockScreen } from "unlock.slint";
+import { DayData, Galleries, GalleryRow, GalleryScreen, PropertyRow, StatusData, ThumbData, VersionRow } from "gallery.slint";
+
+export { Galleries, GalleryRow, SuiteChoice, Theme, ThemeChoice, Texts, DayData, PropertyRow, StatusData, ThumbData, VersionRow }
+export { ViewerStatus, ViewerWindow } from "viewer.slint";
+export { PreferencesWindow, PrefsPage, PrefsShortcut, PrefsSwitch, PrefsTexts } from "preferences.slint";
+export { GallerySettingsWindow, InfoRow, MasterEntry, SettingsPage, SettingsTexts } from "gallery_settings.slint";
+
+export enum Screen { create, unlock, unlocked }
+
+export component GalleryWindow inherits Window {
+    in property <Screen> screen;
+    // The gallery's own name.
+    in property <string> gallery-name;
+    in property <bool> busy;
+    in property <string> error;
+    in property <string> folder;
+    in property <string> destination;
+    callback name-edited(string);
+    callback open-existing();
+    in property <bool> gallery-missing;
+    in property <bool> can-recreate;
+    in property <bool> recreating;
+    in property <bool> can-go-back;
+    in property <string> initial-name;
+    in property <int> password-length;
+    in property <int> again-length;
+    // Field 0 is the password, field 1 its repetition on the creation screen.
+    callback password-edited(int, string);
+    callback unlock();
+    callback pick-folder();
+    callback create(string);
+    callback retry();
+    callback recreate();
+    callback back();
+    // The main window, once unlocked.
+    in property <[DayData]> days;
+    in-out property <string> notice;
+    in property <StatusData> status;
+    in property <int> zoom: 100;
+    callback pressed(int, bool, bool);
+    callback context-opened(int);
+    callback clear-selection();
+    callback select-all();
+    callback zoom-by(int);
+    callback used();
+    in property <bool> can-copy;
+    in property <bool> can-export;
+    in property <bool> can-delete;
+    in property <bool> can-properties;
+    callback copy();
+    callback export();
+    callback reedit();
+    callback open-selected();
+    callback open-one(int);
+    callback delete-requested();
+    callback delete-confirmed();
+    in-out property <bool> delete-open;
+    callback settings-requested();
+    in-out property <bool> larger-open;
+    in property <string> larger-text;
+    callback larger-chosen(int);
+    in property <string> delete-title;
+    in property <string> delete-text;
+    callback properties-requested();
+    in-out property <bool> properties-open;
+    in property <string> properties-title;
+    in property <[PropertyRow]> properties-rows;
+    callback versions-requested();
+    callback restore-version(int);
+    in-out property <bool> versions-open;
+    in property <string> versions-title;
+    in property <[VersionRow]> versions-rows;
+    title: Texts.window-title;
+    preferred-width: 960px;
+    preferred-height: 680px;
+    min-width: 520px;
+    min-height: 600px;
+    default-font-family: "Segoe UI";
+    background: Theme.background;
+    if root.screen == Screen.create: CreateScreen {
+        folder: root.folder;
+        destination: root.destination;
+        name-edited(name) => { root.name-edited(name); }
+        busy: root.busy;
+        error: root.error;
+        password-length: root.password-length;
+        again-length: root.again-length;
+        password-edited(field, text) => { root.password-edited(field, text); }
+        pick-folder => { root.pick-folder(); }
+        create(name) => { root.create(name); }
+        recreating: root.recreating;
+        can-go-back: root.can-go-back;
+        initial-name: root.initial-name;
+        back => { root.back(); }
+        open-existing => { root.open-existing(); }
+    }
+    if root.screen == Screen.unlock: UnlockScreen {
+        gallery-name: root.gallery-name;
+        busy: root.busy;
+        error: root.error;
+        length: root.password-length;
+        edited(text) => { root.password-edited(0, text); }
+        unlock => { root.unlock(); }
+        missing: root.gallery-missing;
+        can-recreate: root.can-recreate;
+        retry => { root.retry(); }
+        recreate => { root.recreate(); }
+    }
+    if root.screen == Screen.unlocked: GalleryScreen {
+        days: root.days;
+        notice <=> root.notice;
+        status: root.status;
+        zoom: root.zoom;
+        init => { self.focus(); }
+        pressed(index, ctrl, shift) => { root.pressed(index, ctrl, shift); }
+        context-opened(index) => { root.context-opened(index); }
+        clear-selection => { root.clear-selection(); }
+        select-all => { root.select-all(); }
+        zoom-by(notches) => { root.zoom-by(notches); }
+        used => { root.used(); }
+        can-copy: root.can-copy;
+        can-export: root.can-export;
+        can-delete: root.can-delete;
+        can-properties: root.can-properties;
+        copy => { root.copy(); }
+        export => { root.export(); }
+        reedit => { root.reedit(); }
+        open-selected => { root.open-selected(); }
+        open-one(index) => { root.open-one(index); }
+        delete-requested => { root.delete-requested(); }
+        delete-confirmed => { root.delete-confirmed(); }
+        delete-open <=> root.delete-open;
+        settings-requested => { root.settings-requested(); }
+        larger-open <=> root.larger-open;
+        larger-text: root.larger-text;
+        larger-chosen(choice) => { root.larger-chosen(choice); }
+        delete-title: root.delete-title;
+        delete-text: root.delete-text;
+        properties-requested => { root.properties-requested(); }
+        properties-open <=> root.properties-open;
+        properties-title: root.properties-title;
+        properties-rows: root.properties-rows;
+        versions-requested => { root.versions-requested(); }
+        restore-version(number) => { root.restore-version(number); }
+        versions-open <=> root.versions-open;
+        versions-title: root.versions-title;
+        versions-rows: root.versions-rows;
+    }
+}

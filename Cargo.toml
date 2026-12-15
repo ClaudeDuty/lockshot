@@ -1,0 +1,81 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+# Internal crates
+lockshot-actions = { path = "crates/lockshot-actions" }
+lockshot-core = { path = "crates/lockshot-core" }
+lockshot-gallery = { path = "crates/lockshot-gallery" }
+lockshot-tools = { path = "crates/lockshot-tools" }
+lockshot-store = { path = "crates/lockshot-store" }
+lockshot-crypto = { path = "crates/lockshot-crypto" }
+lockshot-vault = { path = "crates/lockshot-vault" }
+lockshot-i18n = { path = "crates/lockshot-i18n" }
+lockshot-ui = { path = "crates/lockshot-ui" }
+lockshot-platform-windows = { path = "crates/lockshot-platform-windows" }
+
+# External crates. The RustCrypto crates get their
+# `zeroize` feature, so key schedules and hash states are wiped when dropped.
+aes-gcm = { version = "0.11.1", features = ["zeroize"] }
+anyhow = "1.0.105"
+argon2 = { version = "0.6.0", features = ["zeroize"] }
+arboard = { version = "3.7.0", default-features = false, features = ["image-data"] }
+camellia = { version = "0.2.1", features = ["zeroize"] }
+chacha20poly1305 = { version = "0.11.0", features = ["zeroize"] }
+cosmic-text = "0.19.0"
+fluent-bundle = "0.16.0"
+getrandom = { version = "0.4.4", features = ["sys_rng"] }
+global-hotkey = "0.11.0"
+hkdf = "0.13.0"
+hmac = { version = "0.13.0", features = ["zeroize"] }
+hpke-ng = { version = "0.2.0", features = ["pq"] }
+oxipng = { version = "10.2.1", default-features = false, features = ["parallel"] }
+png = "0.18.1"
+rsa = "0.10.0"
+sha2 = { version = "0.11.3", features = ["zeroize"] }
+softbuffer = "0.4.8"
+tiny-skia = "0.12.0"
+toml = "1.2.3"
+secrecy = "0.10.3"
+# Slint for the gallery program: the software renderer with the system's fonts, on winit,
+# whose event loop also runs the re-edit editor's plain winit window (unstable-winit-030).
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "software-renderer-systemfonts", "unstable-winit-030"] }
+slint-build = "1.19.1"
+# Windows resources (icon, manifest) through MinGW's windres, at build time.
+embed-resource = "3.0.12"
+serpent = { version = "0.6.0", features = ["zeroize"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = "0.3.23"
+twofish = { version = "0.8.0", features = ["zeroize"] }
+tray-icon = "0.28.0"
+unic-langid = "0.9.6"
+winit = { version = "0.30", default-features = false, features = ["rwh_06", "x11"] }
+windows = "0.101.0"
+zeroize = "1.9.2"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+# Dependencies (big-number RSA, Argon2) are far too slow unoptimized; keep tests fast.
+[profile.dev.package."*"]
+opt-level = 2

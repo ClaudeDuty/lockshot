@@ -1,0 +1,531 @@
+// The open gallery's own Settings: its name and facts, its passwords, its keys and its
+// master key.
+// Pages on the left as in the Preferences; Rust fills the texts and the values, and runs every
+// change on the gallery it has open.
+
+import { Spinner } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Choice } from "choice.slint";
+import { ScrollPage } from "scroll_page.slint";
+import { PageButton, Row } from "preferences.slint";
+import { PasswordField, PrimaryButton, StandardButton, TextField } from "widgets.slint";
+
+export enum SettingsPage { general, passwords, security, master }
+
+// One of the new passwords of a master key change: its label, and how many characters Rust
+// holds of the password and of its repetition.
+export struct MasterEntry {
+    label: string,
+    new-length: int,
+    again-length: int,
+}
+
+export struct InfoRow {
+    label: string,
+    value: string,
+}
+
+export global SettingsTexts {
+    in property <string> window-title;
+    in property <string> page-general;
+    in property <string> page-passwords;
+    in property <string> page-security;
+    in property <string> page-master;
+    in property <string> master-intro;
+    in property <string> master-current;
+    in property <string> master-new;
+    in property <string> master-add;
+    in property <string> master-remove;
+    in property <string> master-change;
+    in property <string> close;
+    in property <string> name;
+    in property <string> rename;
+    in property <string> details;
+    in property <string> passwords-intro;
+    in property <string> password-change;
+    in property <string> password-remove;
+    in property <string> password-add;
+    in property <string> label;
+    in property <string> new-password;
+    in property <string> repeat-password;
+    in property <string> current-password;
+    in property <string> change-note;
+    in property <string> save;
+    in property <string> remove;
+    in property <string> cancel;
+    in property <string> working;
+    in property <string> security-intro;
+    in property <string> security-current;
+    in property <string> security-algorithm;
+    in property <string> security-advanced;
+    in property <string> security-cipher;
+    in property <string> security-hash;
+    in property <string> security-password;
+    in property <string> security-change;
+}
+
+// A password field with its label above it.
+component PasswordLine inherits VerticalLayout {
+    in property <string> label;
+    in property <int> length;
+    callback edited(string);
+    callback submitted();
+    spacing: 6px;
+    Text {
+        text: root.label;
+        font-size: 14px;
+        color: Theme.text;
+    }
+    PasswordField {
+        length: root.length;
+        edited(text) => { root.edited(text); }
+        submitted => { root.submitted(); }
+    }
+}
+
+export component GallerySettingsWindow inherits Window {
+    in-out property <SettingsPage> page: SettingsPage.general;
+    // General.
+    in-out property <string> gallery-name;
+    in property <[InfoRow]> info;
+    callback rename(string);
+    // Passwords: the labels, and a form to add (1), change (2) or remove (3) one.
+    in property <[string]> passwords;
+    in-out property <int> form;
+    in property <string> form-title;
+    in-out property <string> form-label;
+    // Lengths of the new (0), repeated (1), current (2) and Security (3) password fields.
+    in property <int> new-length;
+    in property <int> again-length;
+    in property <int> current-length;
+    in property <int> security-length;
+    callback add-password();
+    callback change-password(int);
+    callback remove-password(int);
+    // A password field changed: new (0), repeated (1), current (2), Security (3).
+    callback password-edited(int, string);
+    callback submit-form();
+    callback cancel-form();
+    // Security.
+    in property <string> current-suite;
+    in property <[string]> kems;
+    in property <[string]> kdfs;
+    in property <[string]> aeads;
+    in-out property <int> kem;
+    in-out property <int> kdf;
+    in-out property <int> aead;
+    in property <string> notes;
+    in property <string> warnings;
+    in-out property <bool> advanced;
+    callback suite-changed();
+    callback change-keys();
+    // Master key: one of the current passwords, and the new ones.
+    in property <int> master-current-length;
+    in property <[MasterEntry]> master-entries;
+    callback master-current-edited(string);
+    // An entry's password (0) or repetition (1) changed.
+    callback master-edited(int, int, string);
+    callback master-label-edited(int, string);
+    callback master-add();
+    callback master-remove(int);
+    callback change-master();
+    // The work under way, its result or why it failed.
+    in property <bool> busy;
+    in property <string> status;
+    in property <bool> failed;
+    callback close-requested();
+    title: SettingsTexts.window-title;
+    preferred-width: 840px;
+    preferred-height: 600px;
+    min-width: 740px;
+    min-height: 480px;
+    default-font-family: "Segoe UI";
+    background: Theme.background;
+    changed page => { pages.to-start(); }
+    HorizontalLayout {
+        VerticalLayout {
+            width: 190px;
+            padding: 12px;
+            spacing: 2px;
+            PageButton {
+                text: SettingsTexts.page-general;
+                current: root.page == SettingsPage.general;
+                clicked => { root.page = SettingsPage.general; }
+            }
+            PageButton {
+                text: SettingsTexts.page-passwords;
+                current: root.page == SettingsPage.passwords;
+                clicked => { root.page = SettingsPage.passwords; }
+            }
+            PageButton {
+                text: SettingsTexts.page-security;
+                current: root.page == SettingsPage.security;
+                clicked => { root.page = SettingsPage.security; }
+            }
+            PageButton {
+                text: SettingsTexts.page-master;
+                current: root.page == SettingsPage.master;
+                clicked => { root.page = SettingsPage.master; }
+            }
+            Rectangle {
+                vertical-stretch: 1;
+            }
+        }
+        VerticalLayout {
+            padding: 20px;
+            padding-left: 8px;
+            spacing: 12px;
+            Text {
+                text: root.page == SettingsPage.general ? SettingsTexts.page-general
+                    : root.page == SettingsPage.passwords ? SettingsTexts.page-passwords
+                    : root.page == SettingsPage.security ? SettingsTexts.page-security
+                    : SettingsTexts.page-master;
+                font-size: 24px;
+                font-weight: 600;
+                color: Theme.text;
+            }
+            pages := ScrollPage {
+                if root.page == SettingsPage.general: VerticalLayout {
+                    spacing: 6px;
+                    Row {
+                        label: SettingsTexts.name;
+                        HorizontalLayout {
+                            alignment: end;
+                            spacing: 8px;
+                            TextField {
+                                width: 260px;
+                                text <=> root.gallery-name;
+                                submitted => { root.rename(root.gallery-name); }
+                            }
+                            StandardButton {
+                                text: SettingsTexts.rename;
+                                clicked => { root.rename(root.gallery-name); }
+                            }
+                        }
+                    }
+                    Text {
+                        text: SettingsTexts.details;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.muted;
+                    }
+                    // The facts in one panel: a label column and a value column.
+                    Rectangle {
+                        background: Theme.surface;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 10px;
+                            for row in root.info: HorizontalLayout {
+                                spacing: 16px;
+                                Text {
+                                    width: 140px;
+                                    text: row.label;
+                                    font-size: 13px;
+                                    color: Theme.muted;
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: row.value;
+                                    font-size: 13px;
+                                    color: Theme.text;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.page == SettingsPage.passwords: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: SettingsTexts.passwords-intro;
+                        font-size: 13px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    for label[i] in root.passwords: Row {
+                        label: label;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            StandardButton {
+                                text: SettingsTexts.password-change;
+                                clicked => { root.change-password(i); }
+                            }
+                            StandardButton {
+                                text: SettingsTexts.password-remove;
+                                clicked => { root.remove-password(i); }
+                            }
+                        }
+                    }
+                    if root.form == 0: HorizontalLayout {
+                        alignment: start;
+                        StandardButton {
+                            text: SettingsTexts.password-add;
+                            clicked => { root.add-password(); }
+                        }
+                    }
+                    if root.form != 0: Rectangle {
+                        background: Theme.surface;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            Text {
+                                text: root.form-title;
+                                font-size: 16px;
+                                font-weight: 600;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                            }
+                            if root.form != 3: VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: SettingsTexts.label;
+                                    font-size: 14px;
+                                    color: Theme.text;
+                                }
+                                TextField {
+                                    text <=> root.form-label;
+                                }
+                            }
+                            if root.form != 3: PasswordLine {
+                                label: SettingsTexts.new-password;
+                                length: root.new-length;
+                                edited(text) => { root.password-edited(0, text); }
+                            }
+                            if root.form != 3: PasswordLine {
+                                label: SettingsTexts.repeat-password;
+                                length: root.again-length;
+                                edited(text) => { root.password-edited(1, text); }
+                            }
+                            if root.form == 2: Text {
+                                text: SettingsTexts.change-note;
+                                font-size: 12px;
+                                color: Theme.muted;
+                                wrap: word-wrap;
+                            }
+                            PasswordLine {
+                                label: SettingsTexts.current-password;
+                                length: root.current-length;
+                                edited(text) => { root.password-edited(2, text); }
+                                submitted => { root.submit-form(); }
+                            }
+                            HorizontalLayout {
+                                alignment: end;
+                                spacing: 8px;
+                                StandardButton {
+                                    text: SettingsTexts.cancel;
+                                    clicked => { root.cancel-form(); }
+                                }
+                                PrimaryButton {
+                                    width: 140px;
+                                    text: root.form == 3 ? SettingsTexts.remove : SettingsTexts.save;
+                                    enabled: !root.busy && root.current-length > 0;
+                                    clicked => { root.submit-form(); }
+                                }
+                            }
+                        }
+                    }
+                }
+                if root.page == SettingsPage.security: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: SettingsTexts.security-intro;
+                        font-size: 13px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    Row {
+                        label: SettingsTexts.security-current;
+                        Text {
+                            text: root.current-suite;
+                            font-size: 14px;
+                            color: Theme.muted;
+                            horizontal-alignment: right;
+                            wrap: word-wrap;
+                            max-width: 360px;
+                        }
+                    }
+                    Row {
+                        label: SettingsTexts.security-algorithm;
+                        note: root.notes;
+                        Choice {
+                            options: root.kems;
+                            index: root.kem;
+                            chosen(i) => {
+                                root.kem = i;
+                                root.suite-changed();
+                            }
+                        }
+                    }
+                    if root.warnings != "": Text {
+                        text: root.warnings;
+                        font-size: 13px;
+                        color: Theme.danger;
+                        wrap: word-wrap;
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Rectangle {
+                            height: 24px;
+                            width: advanced-text.preferred-width;
+                            advanced-text := Text {
+                                text: SettingsTexts.security-advanced;
+                                font-size: 13px;
+                                color: Theme.accent;
+                            }
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.advanced = !root.advanced; }
+                            }
+                        }
+                    }
+                    if root.advanced: Row {
+                        label: SettingsTexts.security-cipher;
+                        Choice {
+                            options: root.aeads;
+                            index: root.aead;
+                            chosen(i) => {
+                                root.aead = i;
+                                root.suite-changed();
+                            }
+                        }
+                    }
+                    if root.advanced: Row {
+                        label: SettingsTexts.security-hash;
+                        Choice {
+                            options: root.kdfs;
+                            index: root.kdf;
+                            chosen(i) => {
+                                root.kdf = i;
+                                root.suite-changed();
+                            }
+                        }
+                    }
+                    Row {
+                        label: SettingsTexts.security-password;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PasswordField {
+                                width: 220px;
+                                length: root.security-length;
+                                edited(text) => { root.password-edited(3, text); }
+                                submitted => { root.change-keys(); }
+                            }
+                            PrimaryButton {
+                                width: 160px;
+                                text: SettingsTexts.security-change;
+                                enabled: !root.busy && root.security-length > 0;
+                                clicked => { root.change-keys(); }
+                            }
+                        }
+                    }
+                }
+                if root.page == SettingsPage.master: VerticalLayout {
+                    spacing: 6px;
+                    Text {
+                        text: SettingsTexts.master-intro;
+                        font-size: 13px;
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+                    Row {
+                        label: SettingsTexts.master-current;
+                        PasswordField {
+                            width: 220px;
+                            length: root.master-current-length;
+                            edited(text) => { root.master-current-edited(text); }
+                        }
+                    }
+                    Text {
+                        text: SettingsTexts.master-new;
+                        font-size: 13px;
+                        font-weight: 600;
+                        color: Theme.muted;
+                    }
+                    for entry[i] in root.master-entries: Rectangle {
+                        background: Theme.surface;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        VerticalLayout {
+                            padding: 16px;
+                            spacing: 12px;
+                            VerticalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: SettingsTexts.label;
+                                    font-size: 14px;
+                                    color: Theme.text;
+                                }
+                                TextField {
+                                    text: entry.label;
+                                    edited(text) => { root.master-label-edited(i, text); }
+                                }
+                            }
+                            PasswordLine {
+                                label: SettingsTexts.new-password;
+                                length: entry.new-length;
+                                edited(text) => { root.master-edited(i, 0, text); }
+                            }
+                            PasswordLine {
+                                label: SettingsTexts.repeat-password;
+                                length: entry.again-length;
+                                edited(text) => { root.master-edited(i, 1, text); }
+                            }
+                            if root.master-entries.length > 1: HorizontalLayout {
+                                alignment: end;
+                                StandardButton {
+                                    text: SettingsTexts.master-remove;
+                                    clicked => { root.master-remove(i); }
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        if root.master-entries.length < 8: StandardButton {
+                            text: SettingsTexts.master-add;
+                            clicked => { root.master-add(); }
+                        }
+                        Rectangle {
+                            horizontal-stretch: 1;
+                        }
+                        PrimaryButton {
+                            width: 200px;
+                            text: SettingsTexts.master-change;
+                            enabled: !root.busy && root.master-current-length > 0;
+                            clicked => { root.change-master(); }
+                        }
+                    }
+                }
+            }
+            if root.status != "" || root.busy: HorizontalLayout {
+                spacing: 8px;
+                if root.busy: Spinner {
+                    indeterminate: true;
+                    width: 20px;
+                    height: 20px;
+                }
+                Text {
+                    text: root.status != "" ? root.status : SettingsTexts.working;
+                    font-size: 13px;
+                    color: root.failed ? Theme.danger : Theme.text;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                alignment: end;
+                StandardButton {
+                    text: SettingsTexts.close;
+                    clicked => { root.close-requested(); }
+                }
+            }
+        }
+    }
+}

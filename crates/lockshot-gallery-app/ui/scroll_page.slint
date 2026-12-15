@@ -1,0 +1,58 @@
+// A window's page: its rows from the top down, at their own height, scrolled with the wheel or
+// the bar when they are taller than the room there is.
+
+import { Theme } from "theme.slint";
+
+export component ScrollPage inherits Rectangle {
+    property <length> hidden: max(0px, flick.content-height - flick.height);
+    public function to-start() {
+        flick.content-y = 0px;
+    }
+    vertical-stretch: 1;
+    min-height: 0px;
+    flick := Flickable {
+        // Without a height of their own, the rows would be squeezed into the window instead of
+        // scrolling, and their wrapped notes cut.
+        content-height: column.height;
+        content-width: self.width;
+        changed content-height => {
+            if (self.content-y < -root.hidden) {
+                self.content-y = -root.hidden;
+            }
+        }
+        column := VerticalLayout {
+            width: flick.width;
+            height: self.preferred-height;
+            alignment: start;
+            spacing: 6px;
+            @children
+        }
+    }
+    // In the window's margin, beside the rows, so they keep their width.
+    if root.hidden > 0px: Rectangle {
+        x: parent.width + 4px;
+        width: 12px;
+        thumb := Rectangle {
+            x: 3px;
+            y: -flick.content-y / root.hidden * (parent.height - self.height);
+            width: 6px;
+            height: max(24px, parent.height * (flick.height / flick.content-height));
+            border-radius: 3px;
+            background: Theme.muted;
+            opacity: bar.has-hover || bar.pressed ? 0.9 : 0.5;
+        }
+        bar := TouchArea {
+            function go-to(y: length) {
+                flick.content-y = -clamp((y - thumb.height / 2) / (root.height - thumb.height), 0, 1) * root.hidden;
+            }
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.go-to(self.mouse-y);
+                }
+            }
+            moved => {
+                self.go-to(self.mouse-y);
+            }
+        }
+    }
+}

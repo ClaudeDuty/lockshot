@@ -1,0 +1,9 @@
+hotkey-warning-title = Lockshot: a tecla Print Screen não está disponível
+hotkey-taken = Outro programa já usa a tecla Print Screen, então o Lockshot não pode usá-la. Feche esse programa e reinicie o Lockshot. Enquanto isso, use Capturar no menu do Lockshot na bandeja.
+hotkey-snipping-tool = O Windows está configurado para abrir a Ferramenta de Captura com a tecla Print Screen, então o Lockshot pode não recebê-la. Desative “Usar a tecla Print Screen para abrir a captura de tela” em Configurações → Acessibilidade → Teclado e reinicie o Lockshot. Enquanto isso, use Capturar no menu do Lockshot na bandeja.
+capture-failed = O Lockshot não conseguiu capturar a tela.
+hotkey-shortcut-title = Lockshot: atalho indisponível
+hotkey-capture-taken = Outro programa já usa o atalho de captura { $shortcut }, então o Lockshot não pode usá-lo. Escolha outro nas Preferências. Enquanto isso, use Capturar no menu do Lockshot na bandeja.
+hotkey-capture-invalid = O atalho de captura “{ $shortcut }” no lockshot.toml não é válido, então o Lockshot usa a tecla Print Screen no lugar dele.
+hotkey-gallery-taken = Outro programa já usa o atalho da galeria { $shortcut }, então o Lockshot não pode usá-lo. Escolha outro nas Preferências.
+hotkey-gallery-invalid = O atalho da galeria “{ $shortcut }” no lockshot.toml não é válido, então ele fica desligado.
