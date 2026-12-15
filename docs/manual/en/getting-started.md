@@ -2,9 +2,10 @@
 
 ## Install
 
-Lockshot has no installer. Put these files together in a folder of your own, such as
-`C:\Tools\Lockshot`, and not inside `Program Files`, because Lockshot writes its settings next to
-itself:
+Lockshot has no installer. Download the `.zip` from the
+[releases page](https://github.com/ClaudeDuty/lockshot/releases) and extract its `Lockshot` folder to
+a place of your own, such as `C:\Tools`. Do not put it inside `Program Files`, because Lockshot writes
+its settings next to itself. These are the programs:
 
 | File | What it is |
 | --- | --- |
@@ -17,7 +18,12 @@ see it, look under the arrow that shows hidden icons.
 
 The executables are not digitally signed, so Windows may show "Windows protected your PC" the first
 time. Make sure the files came from the project's own page before choosing **More info** and **Run
-anyway**.
+anyway**. To check the download, compare what this command shows with the SHA-256 on the releases
+page:
+
+```powershell
+Get-FileHash .\lockshot-0.1.0-windows-x64.zip
+```
 
 To start Lockshot with Windows, turn it on in the [Preferences](preferences.md), on the **General**
 page.
@@ -65,6 +71,16 @@ Right-click the camera icon:
 | **Save Captures To** | Chooses which gallery receives new captures |
 | **Preferences** | Opens the [Preferences](preferences.md) |
 | **Exit** | Closes Lockshot |
+
+## Updating
+
+1. Close the gallery, and choose **Exit** in the icon's menu.
+2. Extract the new version over the old folder, replacing the files. Your settings, in
+   `lockshot.toml`, are not in the `.zip` and stay as they are.
+3. Start `lockshot.exe`.
+
+A new version may update the format of a gallery when it opens it, and older versions no longer open
+it after that. Make a [backup](security.md#backing-up) first.
 
 ## Removing Lockshot
 

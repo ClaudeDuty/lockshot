@@ -3,9 +3,9 @@
 A screenshot tool for Windows with the quick flow of Print Screen → select → annotate → copy,
 and an encrypted gallery of every capture you keep.
 
-> **Status:** in development. Capturing, annotating, saving, the encrypted gallery, re-editing
-> and the preferences work on Windows 10/11 x64. There are no ready-made downloads yet: see
-> [Building](#building). Linux (X11) is planned.
+> **Status:** early versions, for Windows 10/11 x64. Download the `.zip` from the
+> [releases](https://github.com/ClaudeDuty/lockshot/releases), or [build it](#building). Linux
+> (X11) is planned.
 
 **User manual:** [English](docs/manual/en/README.md) ·
 [Português (Brasil)](docs/manual/pt-BR/README.md)
@@ -77,6 +77,12 @@ The executables land in `target/x86_64-pc-windows-gnu/release/`:
 
 Lockshot is portable: its settings (`lockshot.toml`) live next to the executables.
 
+To pack them for download, as a `.zip` with the licenses and its SHA-256 in `target/dist/`:
+
+```sh
+docker compose exec build python3 scripts/package-windows.py
+```
+
 Tests and lints:
 
 ```sh
@@ -109,7 +115,8 @@ Lockshot is free software, licensed under the
 [Slint](https://slint.dev), used under its GPLv3 license.
 
 The libraries inside the executables and their licenses are listed in `THIRD-PARTY-LICENSES.txt`,
-which the build writes next to them. Distribute it, and `LICENSE`, together with the executables.
+which the build writes next to them. It and `LICENSE` must go wherever the executables go, as they
+do in the `.zip`.
 
 The test vectors in `crates/lockshot-crypto/tests/vectors/` come from
 [Wycheproof](https://github.com/C2SP/wycheproof) (Apache License 2.0), RFC 9180 and the HPKE

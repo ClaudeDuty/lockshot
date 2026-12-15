@@ -2,9 +2,10 @@
 
 ## Instalar
 
-O Lockshot não tem instalador. Coloque estes arquivos juntos numa pasta sua, como
-`C:\Ferramentas\Lockshot`, e não dentro de `Arquivos de Programas`, porque o Lockshot grava as
-configurações ao lado dele mesmo:
+O Lockshot não tem instalador. Baixe o `.zip` na
+[página de versões](https://github.com/ClaudeDuty/lockshot/releases) e extraia a pasta `Lockshot` num
+lugar seu, como `C:\Ferramentas`. Não a coloque dentro de `Arquivos de Programas`, porque o Lockshot
+grava as configurações ao lado dele mesmo. Estes são os programas:
 
 | Arquivo | O que é |
 | --- | --- |
@@ -17,7 +18,12 @@ não o vir, procure na setinha que mostra os ícones ocultos.
 
 Os executáveis não têm assinatura digital, então o Windows pode mostrar "O Windows protegeu o
 computador" na primeira vez. Confira se os arquivos vieram da página do próprio projeto antes de
-escolher **Mais informações** e **Executar assim mesmo**.
+escolher **Mais informações** e **Executar assim mesmo**. Para conferir o download, compare o que este
+comando mostra com o SHA-256 da página de versões:
+
+```powershell
+Get-FileHash .\lockshot-0.1.0-windows-x64.zip
+```
 
 Para o Lockshot abrir com o Windows, ligue a opção nas [Preferências](preferences.md), na página
 **Geral**.
@@ -65,6 +71,16 @@ Clique com o direito no ícone da câmera:
 | **Salvar Capturas em** | Escolhe qual galeria recebe as capturas novas |
 | **Preferências** | Abre as [Preferências](preferences.md) |
 | **Sair** | Fecha o Lockshot |
+
+## Atualizar
+
+1. Feche a galeria e escolha **Sair** no menu do ícone.
+2. Extraia a versão nova por cima da pasta antiga, substituindo os arquivos. Suas configurações, no
+   `lockshot.toml`, não estão no `.zip` e continuam como estão.
+3. Abra o `lockshot.exe`.
+
+Uma versão nova pode atualizar o formato de uma galeria ao abri-la, e depois disso as versões mais antigas
+não a abrem mais. Faça um [backup](security.md#fazer-backup) antes.
 
 ## Remover o Lockshot
 
