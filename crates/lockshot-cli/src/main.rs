@@ -159,11 +159,13 @@ fn galleries() -> Result<(), String> {
 }
 
 fn activate(folder: &Path) -> Result<(), String> {
-    update_catalog(|catalog| {
-        if !catalog.set_active(folder) {
-            eprintln!("not a known gallery; see lockshot-cli galleries");
-        }
-    })
+    let mut known = false;
+    update_catalog(|catalog| known = catalog.set_active(folder))?;
+    if known {
+        Ok(())
+    } else {
+        Err("not a known gallery; see lockshot-cli galleries".to_owned())
+    }
 }
 
 fn forget(folder: &Path) -> Result<(), String> {
