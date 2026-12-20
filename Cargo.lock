@@ -3351,7 +3351,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-actions"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lockshot-core",
  "thiserror 2.0.21",
@@ -3360,7 +3360,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -3379,7 +3379,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-cli"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "embed-resource",
  "lockshot-core",
@@ -3392,7 +3392,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "oxipng",
  "png",
@@ -3404,7 +3404,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-crypto"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "aes-gcm 0.11.1",
  "argon2",
@@ -3425,7 +3425,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-gallery"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lockshot-core",
  "lockshot-crypto",
@@ -3444,7 +3444,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-gallery-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "embed-resource",
@@ -3464,7 +3464,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-i18n"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "fluent-bundle",
  "thiserror 2.0.21",
@@ -3474,7 +3474,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-platform-windows"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "arboard",
  "global-hotkey",
@@ -3488,11 +3488,11 @@ dependencies = [
 
 [[package]]
 name = "lockshot-platform-x11"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "lockshot-store"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "rusqlite",
  "thiserror 2.0.21",
@@ -3500,7 +3500,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-tools"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lockshot-core",
  "png",
@@ -3511,7 +3511,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cosmic-text",
  "lockshot-actions",
@@ -3527,7 +3527,7 @@ dependencies = [
 
 [[package]]
 name = "lockshot-vault"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lockshot-crypto",
  "lockshot-store",

@@ -33,6 +33,8 @@ def windows_text(text):
 
 def main():
     version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+    if f'name="Lockshot" version="{version}.0"' not in (ROOT / "assets/lockshot.manifest").read_text(encoding="utf-8"):
+        sys.exit(f"assets/lockshot.manifest is not at version {version}: Cargo.toml and it change together")
     subprocess.run(["cargo", "build", "--release", "--locked", "--target", TARGET], cwd=ROOT, check=True)
     built = Path(os.environ.get("CARGO_TARGET_DIR", ROOT / "target")) / TARGET / "release"
 

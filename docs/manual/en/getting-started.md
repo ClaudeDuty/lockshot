@@ -22,7 +22,7 @@ anyway**. To check the download, compare what this command shows with the SHA-25
 page:
 
 ```powershell
-Get-FileHash .\lockshot-0.1.0-windows-x64.zip
+Get-FileHash .\lockshot-*-windows-x64.zip
 ```
 
 To start Lockshot with Windows, turn it on in the [Preferences](preferences.md), on the **General**

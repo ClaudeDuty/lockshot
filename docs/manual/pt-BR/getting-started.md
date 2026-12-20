@@ -22,7 +22,7 @@ escolher **Mais informações** e **Executar assim mesmo**. Para conferir o down
 comando mostra com o SHA-256 da página de versões:
 
 ```powershell
-Get-FileHash .\lockshot-0.1.0-windows-x64.zip
+Get-FileHash .\lockshot-*-windows-x64.zip
 ```
 
 Para o Lockshot abrir com o Windows, ligue a opção nas [Preferências](preferences.md), na página
