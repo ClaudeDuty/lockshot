@@ -281,26 +281,36 @@ impl TextEdit {
         Some((x as f32, y as f32, metrics(&self.format).line_height))
     }
 
-    /// The selection's boxes, one per line it covers, from the text's top-left corner. A line
-    /// break inside the selection shows as a narrow box, so an empty line can be seen selected.
+    /// The selection's boxes, from the text's top-left corner: one for each line it covers, or
+    /// more where left-to-right and right-to-left text mix. A selected line break widens its
+    /// line a little, so an empty line can be seen selected.
     pub fn selection(&self) -> Vec<TextBox> {
         let Some((start, end)) = self.editor.selection_bounds() else {
             return Vec::new();
         };
-        let narrow = (self.format.size * 0.3).max(2.0);
+        let line_break = (self.format.size * 0.3).max(2.0);
         self.editor.with_buffer(|buffer| {
             buffer
                 .layout_runs()
+                // `highlight` only looks at the columns, which mean nothing on other lines: it
+                // would take those outside the selection as wholly selected.
+                .filter(|run| (start.line..=end.line).contains(&run.line_i))
                 .flat_map(|run| {
-                    let ends_inside = run.line_i >= start.line && run.line_i < end.line;
                     let (top, height) = (run.line_top, run.line_height);
                     let mut boxes: Vec<TextBox> = run
                         .highlight(start, end)
                         .map(|(x, width)| (x, top, width, height))
                         .collect();
-                    if ends_inside {
-                        let x = boxes.last().map_or(0.0, |(x, _, w, _)| x + w);
-                        boxes.push((x.max(run.line_w), top, narrow, height));
+                    if run.line_i < end.line {
+                        let letters_end = run.glyphs.iter().map(|g| g.x + g.w).fold(0.0, f32::max);
+                        match boxes.last_mut() {
+                            // One box, not two side by side: rounded to pixels, they would
+                            // overlap in a darker stripe.
+                            Some((x, _, width, _)) if *x + *width >= letters_end - 0.5 => {
+                                *width += line_break;
+                            }
+                            _ => boxes.push((letters_end, top, line_break, height)),
+                        }
                     }
                     boxes
                 })
@@ -407,12 +417,68 @@ mod tests {
         let (mut edit, mut r) = editing("first\nsecond");
         edit.select_all(&mut r);
         assert_eq!(edit.selected().as_deref(), Some("first\nsecond"));
-        assert_eq!(edit.selection().len(), 3, "two lines and the line break");
+        assert_eq!(edit.selection().len(), 2, "a box for each line");
         let cut = edit.cut(&mut r);
         assert_eq!(cut.as_deref(), Some("first\nsecond"));
         assert_eq!(edit.text(), "");
         edit.insert("pasted\ntext", false, &mut r);
         assert_eq!(edit.text(), "pasted\ntext");
+    }
+
+    /// The line each box of the selection is on, with the box.
+    fn boxes(edit: &TextEdit) -> Vec<(usize, TextBox)> {
+        let height = metrics(&edit.format).line_height;
+        let line = |top: f32| (top / height).round() as usize;
+        let boxes = edit.selection().into_iter();
+        boxes.map(|found| (line(found.1), found)).collect()
+    }
+
+    #[test]
+    fn only_the_lines_of_the_selection_show_it() {
+        let (mut edit, mut r) = editing("first line\nsecond line\nthird line\nfourth line");
+        let lines = |edit: &TextEdit| boxes(edit).iter().map(|(i, _)| *i).collect::<Vec<_>>();
+        edit.go(Move::WordLeft, true, &mut r);
+        assert_eq!(edit.selected().as_deref(), Some("line"));
+        assert_eq!(lines(&edit), [3], "the last line");
+        edit.go(Move::Start, false, &mut r);
+        edit.go(Move::WordRight, true, &mut r);
+        assert_eq!(lines(&edit), [0], "the first line");
+        edit.go(Move::Start, false, &mut r);
+        edit.go(Move::Down, false, &mut r);
+        edit.go(Move::Down, true, &mut r);
+        assert_eq!(edit.selected().as_deref(), Some("second line\n"));
+        assert_eq!(lines(&edit), [1], "up to the start of the third");
+        edit.go(Move::End, true, &mut r);
+        assert_eq!(lines(&edit), [1, 2], "two lines in the middle");
+    }
+
+    #[test]
+    fn a_selected_line_break_widens_its_line() {
+        use lockshot_core::shape::TextAlign;
+        for align in [TextAlign::Left, TextAlign::Center, TextAlign::Right] {
+            let mut r = TextRenderer::new();
+            let format = TextFormat {
+                align,
+                ..TextFormat::sized(20.0)
+            };
+            let mut edit = TextEdit::new("short\n\na longer line", &format, &mut r);
+            edit.go(Move::Start, false, &mut r);
+            edit.go(Move::End, true, &mut r);
+            let (_, (x, _, letters, _)) = boxes(&edit)[0];
+            edit.select_all(&mut r);
+            let all = boxes(&edit);
+            assert_eq!(all.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [0, 1, 2]);
+            assert_eq!(all[0].1.0, x);
+            assert!(all[0].1.2 > letters, "{align:?}");
+            assert!(all[1].1.2 > 0.0, "an empty line can be seen selected");
+            // Only the line break selected: its box starts where the letters end.
+            edit.go(Move::Start, false, &mut r);
+            edit.go(Move::End, false, &mut r);
+            edit.go(Move::Right, true, &mut r);
+            let alone = boxes(&edit);
+            assert_eq!(alone.len(), 1);
+            assert!((alone[0].1.0 - (x + letters)).abs() < 0.01, "{align:?}");
+        }
     }
 
     #[test]
